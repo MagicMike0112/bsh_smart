@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../utils/supabase_config.dart';
 import '../l10n/app_localizations.dart';
 
 class FridgeCameraPage extends StatefulWidget {
@@ -14,7 +15,6 @@ class FridgeCameraPage extends StatefulWidget {
 }
 
 class _FridgeCameraPageState extends State<FridgeCameraPage> {
-  static const String _backendBase = 'https://project-study-bsh.vercel.app';
 
   bool _loading = true;
   String? _error;
@@ -54,7 +54,7 @@ class _FridgeCameraPageState extends State<FridgeCameraPage> {
 
     try {
       final r = await http.get(
-        Uri.parse('$_backendBase/api/hc?action=fridgeImages'),
+        Uri.parse('$kBackendApiUrl/api/hc?action=fridgeImages'),
         headers: {
           'Authorization': 'Bearer $token',
           'Accept': 'application/json',
@@ -248,7 +248,7 @@ class _FridgeCameraPageState extends State<FridgeCameraPage> {
     if (imageKey == null || _token == null) {
       return _imagePlaceholder(img.title);
     }
-    final url = Uri.parse('$_backendBase/api/hc?action=fridgeImage&haId=$haId&imageKey=$imageKey');
+    final url = Uri.parse('$kBackendApiUrl/api/hc?action=fridgeImage&haId=$haId&imageKey=$imageKey');
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: () => _openImageViewer(url.toString(), img.title),

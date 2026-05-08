@@ -18,7 +18,6 @@ import 'utils/supabase_config.dart';
 import 'utils/theme_controller.dart';
 
 
-// NOTE: legacy comment cleaned.
 class BshColors {
   static const primary = Color(0xFF004A77);
   static const secondary = Color(0xFF50738A);
@@ -343,7 +342,6 @@ class SmartFoodApp extends StatelessWidget {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
 
-          // NOTE: legacy comment cleaned.
           home: const AuthRoot(),
         );
       },

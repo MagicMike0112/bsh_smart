@@ -1,0 +1,13 @@
+{
+  "<PAD>": 0,
+  "<UNK>": 1,
+  "milk": 2,
+  "egg": 3,
+  "apple": 4,
+  "chicken": 5,
+  "bread": 6,
+  "coffee": 7,
+  "rice": 8,
+  "soap": 9,
+  "cat": 10
+}

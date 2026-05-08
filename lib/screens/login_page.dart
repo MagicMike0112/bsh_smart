@@ -6,7 +6,6 @@ import '../l10n/app_localizations.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
-  // NOTE: legacy comment cleaned.
   final bool allowSkip;
 
   const LoginPage({super.key, this.allowSkip = false});
@@ -47,7 +46,6 @@ class _LoginPageState extends State<LoginPage> {
       );
 
       if (!mounted) return;
-      Navigator.pop(context, true); // NOTE: legacy comment cleaned.
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -77,7 +75,6 @@ class _LoginPageState extends State<LoginPage> {
     try {
       await _supabase.auth.resetPasswordForEmail(
         email,
-        // NOTE: legacy comment cleaned.
         redirectTo: 'https://smart-home-reset-password.vercel.app/',
       );
 
@@ -114,7 +111,6 @@ class _LoginPageState extends State<LoginPage> {
     );
 
     if (result == true && mounted) {
-      // NOTE: legacy comment cleaned.
       Navigator.pop(context, true);
     }
   }
@@ -127,7 +123,6 @@ class _LoginPageState extends State<LoginPage> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      // NOTE: legacy comment cleaned.
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -143,7 +138,6 @@ class _LoginPageState extends State<LoginPage> {
         child: SafeArea(
           child: Stack(
             children: [
-              // NOTE: legacy comment cleaned.
               Positioned(
                 right: -80,
                 top: -90,
@@ -189,7 +183,6 @@ class _LoginPageState extends State<LoginPage> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              // NOTE: legacy comment cleaned.
                               Row(
                                 children: [
                                   Container(
@@ -312,7 +305,6 @@ class _LoginPageState extends State<LoginPage> {
 
                               const SizedBox(height: 8),
 
-                              // NOTE: legacy comment cleaned.
                               SizedBox(
                                 height: 50,
                                 child: DecoratedBox(
@@ -367,7 +359,6 @@ class _LoginPageState extends State<LoginPage> {
 
                               const SizedBox(height: 14),
 
-                              // NOTE: legacy comment cleaned.
                               Row(
                                 children: [
                                   Expanded(
@@ -439,7 +430,6 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
 
-              // NOTE: legacy comment cleaned.
               Positioned(
                 top: 0,
                 left: 0,
@@ -469,7 +459,6 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-// NOTE: legacy comment cleaned.
 class _TechField extends StatelessWidget {
   final String label;
   final String? hint;
@@ -546,7 +535,6 @@ class _TechField extends StatelessWidget {
   }
 }
 
-// NOTE: legacy comment cleaned.
 class _GlowOrb extends StatelessWidget {
   final double size;
   final Color color;

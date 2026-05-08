@@ -12,6 +12,7 @@ import '../repositories/inventory_repository.dart';
 import '../utils/food_icon_mapping.dart';
 import '../utils/app_locale.dart';
 import '../utils/auth_guard.dart';
+import '../utils/supabase_config.dart';
 import '../l10n/app_localizations.dart';
 import 'select_ingredients/recipe_archive_store.dart';
 import 'select_ingredients/recipe_suggestion.dart';

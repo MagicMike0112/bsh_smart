@@ -58,14 +58,19 @@ class FoodItem {
   // 获取用于 AI 预测的名字：优先使用通用名，因为 AI 对 "Potato Chips" 的过期理解比对 "Lays" 更准
   String get nameForAi => genericName != null && genericName!.isNotEmpty ? genericName! : name;
 
+  /// Unified expiry date for UI/status:
+  /// prefer explicit best-before, fallback to AI predicted expiry.
+  DateTime? get effectiveExpiryDate => bestBeforeDate ?? predictedExpiry;
+
   int get daysToExpiry {
-    if (predictedExpiry == null) return 999;
+    final expiryDate = effectiveExpiryDate;
+    if (expiryDate == null) return 999;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final expiry = DateTime(
-      predictedExpiry!.year,
-      predictedExpiry!.month,
-      predictedExpiry!.day,
+      expiryDate.year,
+      expiryDate.month,
+      expiryDate.day,
     );
     return expiry.difference(today).inDays;
   }

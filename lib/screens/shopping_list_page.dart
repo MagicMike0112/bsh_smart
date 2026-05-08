@@ -1,8 +1,8 @@
 // lib/screens/shopping_list_page.dart
-import 'dart:ui';
-
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import '../utils/app_haptics.dart';
 import 'package:flutter/services.dart';
 import 'package:showcaseview/showcaseview.dart';
@@ -92,26 +92,26 @@ class ShoppingListPage extends StatefulWidget {
 
 class _ShoppingListPageState extends State<ShoppingListPage>
     with WidgetsBindingObserver {
-  final TextEditingController _controller = TextEditingController();
   late final ScrollController _scrollController;
   List<ShoppingItem> _activeItems = [];
   List<ShoppingItem> _checkedItems = [];
   List<String> _suggestions = [];
-  Map<String, int> _activeIndexMap = {};
   Map<String, int> _checkedIndexMap = {};
   int _activeSignature = 0;
   int _checkedSignature = 0;
   int _historySignature = 0;
-  double _lastViewInset = 0;
   bool _didFireRefreshThresholdHaptic = false;
   double _refreshPullDistance = 0;
   double _refreshVisualProgress = 0;
   bool _refreshVisualArmed = false;
+  bool _isRefreshing = false;
 
   // Inline Editing State
   String? _editingItemId;
   final TextEditingController _renameController = TextEditingController();
   final FocusNode _renameFocusNode = FocusNode();
+  final Set<String> _starredItemIds = <String>{};
+  final Set<String> _draftItemIds = <String>{};
 
   @override
   void initState() {
@@ -125,14 +125,12 @@ class _ShoppingListPageState extends State<ShoppingListPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _lastViewInset = MediaQuery.of(context).viewInsets.bottom;
     _refreshFromRepo();
   }
 
   @override
   void dispose() {
     widget.repo.removeListener(_onRepoChanged);
-    _controller.dispose();
     _renameController.dispose();
     _renameFocusNode.dispose();
     _scrollController.dispose();
@@ -142,11 +140,7 @@ class _ShoppingListPageState extends State<ShoppingListPage>
 
   @override
   void didChangeMetrics() {
-    final inset = _currentViewInset();
-    if (_lastViewInset > 0 && inset == 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _restoreScroll());
-    }
-    _lastViewInset = inset;
+    _currentViewInset();
   }
 
   double _currentViewInset() {
@@ -154,24 +148,6 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     if (views.isEmpty) return 0;
     final view = views.first;
     return view.viewInsets.bottom / view.devicePixelRatio;
-  }
-
-  void _restoreScroll() {
-    if (!_scrollController.hasClients) return;
-    final position = _scrollController.position;
-    final max = position.maxScrollExtent;
-    final current = position.pixels;
-    if (current > max) {
-      _scrollController.jumpTo(max);
-      return;
-    }
-    if (max - current < 120) {
-      _scrollController.animateTo(
-        max,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-      );
-    }
   }
 
   void _onRepoChanged() => _refreshFromRepo();
@@ -205,10 +181,6 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     final allItems = widget.repo.getShoppingList();
     final activeItems = allItems.where((i) => !i.isChecked).toList();
     final checkedItems = allItems.where((i) => i.isChecked).toList();
-    final activeIndexMap = <String, int>{};
-    for (var i = 0; i < activeItems.length; i++) {
-      activeIndexMap[activeItems[i].id] = i;
-    }
     final checkedIndexMap = <String, int>{};
     for (var i = 0; i < checkedItems.length; i++) {
       checkedIndexMap[checkedItems[i].id] = i;
@@ -230,7 +202,6 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     setState(() {
       _activeItems = activeItems;
       _checkedItems = checkedItems;
-      _activeIndexMap = activeIndexMap;
       _checkedIndexMap = checkedIndexMap;
       _activeSignature = activeSignature;
       _checkedSignature = checkedSignature;
@@ -247,7 +218,6 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     AppHaptics.selection();
     setState(() {
       _editingItemId = item.id;
-      _controller.clear(); 
       _renameController.text = item.name;
     });
     // Delay focus to allow rebuild
@@ -259,10 +229,19 @@ class _ShoppingListPageState extends State<ShoppingListPage>
   }
 
   void _cancelInlineEdit() {
+    final editingId = _editingItemId;
     _renameFocusNode.unfocus();
     setState(() {
       _editingItemId = null;
     });
+    if (editingId != null && _draftItemIds.contains(editingId)) {
+      final matches = _activeItems.where((e) => e.id == editingId).toList();
+      final draft = matches.isEmpty ? null : matches.first;
+      if (draft != null) {
+        widget.repo.deleteShoppingItem(draft);
+      }
+      _draftItemIds.remove(editingId);
+    }
   }
 
   Future<void> _saveInlineEdit(ShoppingItem item) async {
@@ -273,10 +252,14 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     });
 
     if (newName.isNotEmpty && newName != item.name) {
+      final classifiedCategory = await widget.repo.classifyShoppingCategory(
+        newName,
+        existingCategory: item.category,
+      );
       final updated = ShoppingItem(
         id: item.id,
         name: newName,
-        category: item.category,
+        category: classifiedCategory,
         isChecked: item.isChecked,
         ownerName: item.ownerName,
         userId: item.userId,
@@ -286,7 +269,11 @@ class _ShoppingListPageState extends State<ShoppingListPage>
       );
       
       await widget.repo.saveShoppingItem(updated); 
+      _draftItemIds.remove(item.id);
       AppHaptics.success();
+    } else if (newName.isEmpty && _draftItemIds.contains(item.id)) {
+      await widget.repo.deleteShoppingItem(item);
+      _draftItemIds.remove(item.id);
     }
   }
 
@@ -307,20 +294,142 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     );
   }
 
-  static const List<String> _defaultSuggestions = [
-    'Milk',
-    'Eggs',
-    'Avocado',
-    'Sourdough',
-    'Chicken Breast',
-    'Toilet Paper',
-    'Olive Oil',
-    'Coffee',
-    'Greek Yogurt',
-    'Dark Chocolate',
-  ];
+  List<String> _defaultSuggestionsForLocale(BuildContext context) {
+    final code = Localizations.localeOf(context).languageCode.toLowerCase();
+    switch (code) {
+      case 'zh':
+        return const [
+          '牛奶',
+          '鸡蛋',
+          '牛油果',
+          '全麦面包',
+          '鸡胸肉',
+          '纸巾',
+          '橄榄油',
+          '咖啡',
+          '酸奶',
+          '黑巧克力',
+        ];
+      case 'de':
+        return const [
+          'Milch',
+          'Eier',
+          'Avocado',
+          'Vollkornbrot',
+          'Hähnchenbrust',
+          'Toilettenpapier',
+          'Olivenöl',
+          'Kaffee',
+          'Griechischer Joghurt',
+          'Zartbitterschokolade',
+        ];
+      default:
+        return const [
+          'Milk',
+          'Eggs',
+          'Avocado',
+          'Sourdough',
+          'Chicken Breast',
+          'Toilet Paper',
+          'Olive Oil',
+          'Coffee',
+          'Greek Yogurt',
+          'Dark Chocolate',
+        ];
+    }
+  }
 
   String _normalizeName(String name) => name.trim().toLowerCase();
+
+  static const List<String> _shoppingCategoryOrder = [
+    'produce',
+    'dairy',
+    'meat',
+    'seafood',
+    'bakery',
+    'frozen',
+    'beverage',
+    'pantry',
+    'snacks',
+    'household',
+    'pet',
+    'general',
+  ];
+
+  static const Map<String, Color> _categoryColors = {
+    'produce': Color(0xFF4CAF50),
+    'dairy': Color(0xFF42A5F5),
+    'meat': Color(0xFFEF5350),
+    'seafood': Color(0xFF26A69A),
+    'bakery': Color(0xFFFFB74D),
+    'frozen': Color(0xFF4FC3F7),
+    'beverage': Color(0xFF29B6F6),
+    'pantry': Color(0xFFFFA726),
+    'snacks': Color(0xFFFF7043),
+    'household': Color(0xFF78909C),
+    'pet': Color(0xFF8D6E63),
+    'general': Color(0xFF9E9E9E),
+  };
+
+  String _normalizeShoppingCategory(String? raw) {
+    final value = (raw ?? '').trim().toLowerCase();
+    if (value.isEmpty) return 'general';
+    return _shoppingCategoryOrder.contains(value) ? value : 'general';
+  }
+
+  String _shoppingCategoryLabel(String category) {
+    switch (category) {
+      case 'produce':
+        return 'Produce';
+      case 'dairy':
+        return 'Dairy & Eggs';
+      case 'meat':
+        return 'Meat';
+      case 'seafood':
+        return 'Seafood';
+      case 'bakery':
+        return 'Bakery';
+      case 'frozen':
+        return 'Frozen';
+      case 'beverage':
+        return 'Beverages';
+      case 'pantry':
+        return 'Pantry';
+      case 'snacks':
+        return 'Snacks';
+      case 'household':
+        return 'Household';
+      case 'pet':
+        return 'Pet';
+      default:
+        return 'Other';
+    }
+  }
+
+  Color _categoryColor(String category) {
+    return _categoryColors[category] ?? _categoryColors['general']!;
+  }
+
+  List<_CategoryGroup> _buildCategoryGroups(List<ShoppingItem> items) {
+    final grouped = <String, List<ShoppingItem>>{};
+    for (final item in items) {
+      final category = _normalizeShoppingCategory(item.category);
+      grouped.putIfAbsent(category, () => <ShoppingItem>[]).add(item);
+    }
+    final result = <_CategoryGroup>[];
+    for (final category in _shoppingCategoryOrder) {
+      final list = grouped[category];
+      if (list == null || list.isEmpty) continue;
+      result.add(
+        _CategoryGroup(
+          category: category,
+          title: _shoppingCategoryLabel(category),
+          items: list,
+        ),
+      );
+    }
+    return result;
+  }
 
   List<String> _buildSuggestions(List<ShoppingItem> activeItems) {
     final activeSet = activeItems.map((e) => _normalizeName(e.name)).toSet();
@@ -360,7 +469,8 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     }
 
     if (suggestions.length < 6) {
-      for (final fallback in _defaultSuggestions) {
+      final localeFallbacks = _defaultSuggestionsForLocale(context);
+      for (final fallback in localeFallbacks) {
         final key = _normalizeName(fallback);
         if (activeSet.contains(key) || suggestions.any((s) => _normalizeName(s) == key)) {
           continue;
@@ -436,9 +546,12 @@ class _ShoppingListPageState extends State<ShoppingListPage>
   }
 
   Future<void> _onRefreshWithFeedback() async {
+    if (!mounted) return;
+    setState(() => _isRefreshing = true);
     await widget.repo.refreshAll();
     if (!mounted) return;
     setState(() {
+      _isRefreshing = false;
       _refreshVisualProgress = 0;
       _refreshVisualArmed = false;
     });
@@ -494,11 +607,15 @@ class _ShoppingListPageState extends State<ShoppingListPage>
   Future<void> _addItem(String name) async {
     if (name.trim().isEmpty) return;
     AppHaptics.selection();
+    final trimmed = name.trim();
+    final classifiedCategory = await widget.repo.classifyShoppingCategory(
+      trimmed,
+    );
 
     final newItem = ShoppingItem(
       id: const Uuid().v4(),
-      name: name.trim(),
-      category: _guessCategory(name),
+      name: trimmed,
+      category: classifiedCategory,
       isChecked: false,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
@@ -506,56 +623,21 @@ class _ShoppingListPageState extends State<ShoppingListPage>
 
     await widget.repo.saveShoppingItem(newItem);
     AppHaptics.success();
-    _controller.clear();
   }
 
-  void _addItemFromInput() {
-    final value = _controller.text.trim();
-    if (value.isEmpty) return;
-    _addItem(value);
-  }
-
-  Widget _buildInputField() {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return TextField(
-      controller: _controller,
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => _addItemFromInput(),
-      onTapOutside: (_) => FocusScope.of(context).unfocus(),
-      decoration: InputDecoration(
-        hintText: AppLocalizations.of(context)?.shoppingInputHint ?? 'Add item here',
-        isDense: true,
-        filled: true,
-        fillColor: theme.cardColor,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: colors.outline.withValues(alpha: 0.3)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: colors.primary, width: 1.4),
-        ),
-      ),
+  Future<void> _createDraftItemEntry() async {
+    AppHaptics.selection();
+    final draft = ShoppingItem(
+      id: const Uuid().v4(),
+      name: '',
+      category: 'general',
+      isChecked: false,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
     );
-  }
-
-  String _guessCategory(String name) {
-    final n = name.toLowerCase();
-    if (n.contains('peanut butter')) return 'pantry';
-    if (n.contains('milk') || n.contains('yogurt') || n.contains('cheese') || n.contains('egg')) return 'dairy'; 
-    if (n.contains('cat') || n.contains('dog') || n.contains('pet') || n.contains('hay')) return 'pet';
-    if (n.contains('paper') || n.contains('tissue') || n.contains('soap') || n.contains('clean')) return 'household';
-    if (n.contains('frozen') || n.contains('ice cream') || n.contains('pizza')) return 'frozen';
-    if (n.contains('water') || n.contains('juice') || n.contains('coffee') || n.contains('beer')) return 'beverage';
-    if (n.contains('bread') || n.contains('cake') || n.contains('flour')) return 'bakery';
-    if (n.contains('fish') || n.contains('salmon') || n.contains('shrimp')) return 'seafood';
-    if (n.contains('chicken') || n.contains('beef') || n.contains('steak') || n.contains('meat')) return 'meat';
-    if (n.contains('apple') || n.contains('banana') || n.contains('tomato') || n.contains('veg')) return 'produce';
-    if (n.contains('chip') || n.contains('nut') || n.contains('chocolate') || n.contains('snack')) return 'snacks';
-    if (n.contains('rice') || n.contains('pasta') || n.contains('oil') || n.contains('sauce') || n.contains('soup') || n.contains('salt')) return 'pantry';
-    return 'general';
+    await widget.repo.saveShoppingItem(draft);
+    _draftItemIds.add(draft.id);
+    _startInlineEdit(draft);
   }
 
   Future<void> _moveCheckedToInventory(BuildContext context, List<ShoppingItem> checkedItems) async {
@@ -828,6 +910,108 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     return buildGuestShareUrl(identifier);
   }
 
+  void _toggleStar(String itemId) {
+    setState(() {
+      if (_starredItemIds.contains(itemId)) {
+        _starredItemIds.remove(itemId);
+      } else {
+        _starredItemIds.add(itemId);
+      }
+    });
+  }
+
+  String _localizedStarActionLabel(bool isStarred) {
+    final code = Localizations.localeOf(context).languageCode.toLowerCase();
+    switch (code) {
+      case 'zh':
+        return isStarred ? '取消星标' : '加星标记';
+      case 'de':
+        return isStarred ? 'Stern entfernen' : 'Mit Stern markieren';
+      default:
+        return isStarred ? 'Unstar' : 'Star';
+    }
+  }
+
+  String _localizedDeleteActionLabel() {
+    final code = Localizations.localeOf(context).languageCode.toLowerCase();
+    switch (code) {
+      case 'zh':
+        return '删除';
+      case 'de':
+        return 'Löschen';
+      default:
+        return 'Delete';
+    }
+  }
+
+  Widget _buildIosActionIcon({
+    required IconData icon,
+    required Color iconColor,
+    required String tooltip,
+  }) {
+    final isDelete = icon == CupertinoIcons.trash;
+    final baseTint = isDelete
+        ? const Color(0xFFFF3B30)
+        : const Color(0xFFFF9F0A);
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        child: Center(
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white,
+                  Color.alphaBlend(
+                    baseTint.withValues(alpha: 0.06),
+                    Colors.white,
+                  ),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: Color.alphaBlend(
+                  baseTint.withValues(alpha: 0.18),
+                  const Color(0xFFE6E7EB),
+                ),
+                width: 0.9,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: baseTint.withValues(alpha: 0.1),
+                  blurRadius: 8,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Icon(icon, color: iconColor, size: 21, weight: 700),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _deleteShoppingItemWithUndo(ShoppingItem item) {
+    AppHaptics.success();
+    widget.repo.deleteShoppingItem(item);
+    final l10n = AppLocalizations.of(context);
+    _showAutoDismissSnackBar(
+      l10n?.shoppingDeletedToast(item.name) ?? 'Deleted "${item.name}"',
+      onUndo: () => widget.repo.saveShoppingItem(item),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -839,6 +1023,7 @@ class _ShoppingListPageState extends State<ShoppingListPage>
 
     return Scaffold(
       backgroundColor: bg,
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(
           l10n?.navShopping ?? 'Shopping List',
@@ -857,21 +1042,6 @@ class _ShoppingListPageState extends State<ShoppingListPage>
             tooltip: l10n?.shoppingTemporaryListTooltip ?? 'Temporary List',
             icon: Icon(Icons.group_add_rounded, color: colors.onSurface),
             onPressed: () => _openGuestListMenu(context),
-          ),
-          _wrapShowcase(
-            key: widget.fridgeKey,
-            title: l10n?.shoppingFridgeCameraTitle ?? 'Fridge Camera',
-            description: l10n?.shoppingFridgeCameraDescription ?? 'Scan your fridge to speed up planning.',
-            child: IconButton(
-              tooltip: l10n?.shoppingFridgeCameraTitle ?? 'Fridge Camera',
-              icon: Icon(Icons.kitchen_rounded, color: colors.onSurface),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  topRightRevealRoute(const FridgeCameraPage()),
-                );
-              },
-            ),
           ),
           _wrapShowcase(
             key: widget.historyKey,
@@ -903,7 +1073,9 @@ class _ShoppingListPageState extends State<ShoppingListPage>
           const tabBarMargin = 20.0;
           final tabBarSpace = bottomInset + tabBarHeight + tabBarMargin;
           final listBottomPadding = tabBarSpace + (_checkedItems.isNotEmpty ? 140.0 : 100.0);
-          return Stack(
+          return SlidableAutoCloseBehavior(
+            closeWhenTapped: true,
+            child: Stack(
             children: [
               RefreshIndicator(
                 color: Colors.transparent,
@@ -959,24 +1131,53 @@ class _ShoppingListPageState extends State<ShoppingListPage>
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                     sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final item = _activeItems[index];
-                          return RepaintBoundary(
-                            key: ValueKey(item.id),
-                            child: _buildDismissibleItem(item),
-                          );
-                        },
-                        childCount: _activeItems.length,
-                        addAutomaticKeepAlives: false,
-                        addRepaintBoundaries: false,
-                        addSemanticIndexes: false,
-                        findChildIndexCallback: (key) {
-                          if (key is ValueKey<String>) {
-                            return _activeIndexMap[key.value];
-                          }
-                          return null;
-                        },
+                      delegate: SliverChildListDelegate(
+                        [
+                          for (final group in _buildCategoryGroups(_activeItems)) ...[
+                            Builder(
+                              builder: (context) {
+                                final accent = _categoryColor(group.category);
+                                return Padding(
+                                  padding: const EdgeInsets.fromLTRB(2, 8, 2, 10),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: accent,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        group.title,
+                                        style: TextStyle(
+                                          color: accent.withValues(alpha: 0.88),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.8,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Divider(
+                                          thickness: 1,
+                                          color: accent.withValues(alpha: 0.28),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                            for (final item in group.items)
+                              RepaintBoundary(
+                                key: ValueKey(item.id),
+                                child: _buildDismissibleItem(item),
+                              ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
@@ -1036,151 +1237,113 @@ class _ShoppingListPageState extends State<ShoppingListPage>
               PullToRefreshCue(
                 progress: _refreshVisualProgress,
                 armed: _refreshVisualArmed,
+                refreshing: _isRefreshing,
                 color: primary,
                 hintText: l10n?.pullToRefreshHint ?? 'Pull to refresh',
                 releaseText: l10n?.pullToRefreshRelease ?? 'Release to refresh',
+                refreshingText: 'Refreshing...',
               ),
-            ],
-          );
-        },
-      ),
-      bottomSheet: Builder(
-        builder: (context) {
-          final bottomInset = MediaQuery.of(context).padding.bottom;
-          const tabBarHeight = 64.0;
-          const tabBarMargin = 20.0;
-          final tabBarSpace = bottomInset + tabBarHeight + tabBarMargin;
-          const sheetGap = 10.0;
-
-          return Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, tabBarSpace + sheetGap),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF111827).withValues(alpha: 0.84)
-                        : Colors.white.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.1)
-                          : Colors.white.withValues(alpha: 0.6),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.08),
-                        blurRadius: 22,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_checkedItems.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Semantics(
-                            button: true,
-                            label:
-                                l10n?.shoppingMoveCheckedSemLabel ??
-                                    'Move checked items to fridge',
-                            hint: l10n?.shoppingMoveCheckedSemHint(
-                                  _checkedItems.length.toString(),
-                                ) ??
-                                'Moves ${_checkedItems.length} completed items into inventory',
-                            child: BouncingButton(
-                              onTap: () => _moveCheckedToInventory(context, _checkedItems),
-                              child: Container(
-                                width: double.infinity,
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  color: primary,
-                                  borderRadius: BorderRadius.circular(16),
-                                  boxShadow: [BoxShadow(color: primary.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4))],
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Icon(Icons.inventory_2_rounded, color: Colors.white, size: 20),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      l10n?.shoppingMoveCheckedToFridge(
-                                            _checkedItems.length.toString(),
-                                          ) ??
-                                          'Move ${_checkedItems.length} items to Fridge',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+              Positioned(
+                right: 20,
+                bottom: tabBarSpace + 2,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (_checkedItems.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: SizedBox(
+                          height: 46,
+                          child: FilledButton.icon(
+                            onPressed: () =>
+                                _moveCheckedToInventory(context, _checkedItems),
+                            icon: const Icon(Icons.inventory_2_rounded, size: 18),
+                            label: Text(
+                              l10n?.shoppingMoveCheckedToFridge(
+                                    _checkedItems.length.toString(),
+                                  ) ??
+                                  'Move ${_checkedItems.length}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: primary,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
                               ),
                             ),
                           ),
                         ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildInputField(),
-                          ),
-                          const SizedBox(width: 12),
-                          _wrapShowcase(
-                            key: widget.aiKey,
-                            title: l10n?.shoppingAiSmartAddTitle ?? 'AI Smart Add',
-                            description: l10n?.shoppingAiSmartAddDescription ?? 'Add ingredients from a recipe.',
-                            child: Semantics(
-                              button: true,
-                              label: l10n?.shoppingAiSmartAddTitle ?? 'AI smart add',
-                              hint: l10n?.shoppingAiSmartAddHint ?? 'Import ingredients from recipe text',
-                              child: IconButton(
-                                tooltip: l10n?.shoppingAiSmartAddTitle ?? 'AI Smart Add',
-                                onPressed: _showAiImportSheet,
-                                icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white),
-                                constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
-                                padding: const EdgeInsets.all(14),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: primary,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          _wrapShowcase(
-                            key: widget.addKey,
-                            title: l10n?.shoppingQuickAddTitle ?? 'Quick Add',
-                            description: l10n?.shoppingQuickAddDescription ?? 'Add one item instantly.',
-                            child: Semantics(
-                              button: true,
-                              label: l10n?.shoppingQuickAddSemanticsLabel ?? 'Quick add item',
-                              hint: 'Add the current text as a shopping item',
-                              child: IconButton(
-                                tooltip: l10n?.shoppingQuickAddTitle ?? 'Quick Add',
-                                onPressed: _addItemFromInput,
-                                icon: const Icon(Icons.add_rounded, color: Colors.white),
-                                constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
-                                padding: const EdgeInsets.all(14),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: primary,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
-                    ],
-                  ),
+                    _wrapShowcase(
+                      key: widget.aiKey,
+                      title: l10n?.shoppingAiSmartAddTitle ?? 'AI Smart Add',
+                      description:
+                          l10n?.shoppingAiSmartAddDescription ??
+                              'Add ingredients from a recipe.',
+                      child: BouncingButton(
+                        onTap: _showAiImportSheet,
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF1B78FF), Color(0xFF2563EB)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: [
+                              BoxShadow(
+                                color: primary.withValues(alpha: 0.4),
+                                blurRadius: 12,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: Colors.white,
+                            size: 32,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    _wrapShowcase(
+                      key: widget.addKey,
+                      title: l10n?.shoppingQuickAddTitle ?? 'Quick Add',
+                      description:
+                          l10n?.shoppingQuickAddDescription ??
+                              'Add one item instantly.',
+                      child: BouncingButton(
+                        onTap: _createDraftItemEntry,
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF1B78FF), Color(0xFF2563EB)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: [
+                              BoxShadow(
+                                color: primary.withValues(alpha: 0.4),
+                                blurRadius: 12,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(Icons.add, size: 32, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            ],
             ),
           );
         },
@@ -1196,29 +1359,48 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     
     // Check if item is being edited
     final isEditing = _editingItemId == item.id;
+    final isStarred = _starredItemIds.contains(item.id);
+    final isDraft = _draftItemIds.contains(item.id);
 
-    return Dismissible(
-      key: ValueKey(item.id),
-      // Disable dismiss when editing
-      direction: isEditing ? DismissDirection.none : DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(color: const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(16)),
-        child: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 24),
-      ),
-      onDismissed: (_) {
-        AppHaptics.success();
-        widget.repo.deleteShoppingItem(item);
-        final l10n = AppLocalizations.of(context);
-        _showAutoDismissSnackBar(
-          l10n?.shoppingDeletedToast(item.name) ?? 'Deleted "${item.name}"',
-          onUndo: () => widget.repo.saveShoppingItem(item),
-        );
-      },
-      child: _ShoppingTile(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Slidable(
+          key: ValueKey(item.id),
+          enabled: !isEditing,
+          endActionPane: ActionPane(
+            motion: const StretchMotion(),
+            extentRatio: 0.42,
+            children: [
+              CustomSlidableAction(
+                onPressed: (_) => _toggleStar(item.id),
+                backgroundColor: Colors.transparent,
+                autoClose: true,
+                child: _buildIosActionIcon(
+                  icon: isStarred
+                      ? CupertinoIcons.star_fill
+                      : CupertinoIcons.star,
+                  iconColor: const Color(0xFFFF9F0A),
+                  tooltip: _localizedStarActionLabel(isStarred),
+                ),
+              ),
+              CustomSlidableAction(
+                onPressed: (_) => _deleteShoppingItemWithUndo(item),
+                backgroundColor: Colors.transparent,
+                autoClose: true,
+                child: _buildIosActionIcon(
+                  icon: CupertinoIcons.trash,
+                  iconColor: const Color(0xFFFF3B30),
+                  tooltip: _localizedDeleteActionLabel(),
+                ),
+              ),
+            ],
+          ),
+          child: _ShoppingTile(
         item: item,
+        isStarred: isStarred,
+        isDraft: isDraft,
         ownerLabel: ownerLabel,
         buyerLabel: buyerLabel,
         isEditing: isEditing,
@@ -1235,7 +1417,9 @@ class _ShoppingListPageState extends State<ShoppingListPage>
           }
         },
         // Trigger inline edit on long press
-        onLongPress: () => _startInlineEdit(item),
+            onLongPress: () => _startInlineEdit(item),
+          ),
+        ),
       ),
     );
   }
@@ -1328,6 +1512,8 @@ class _UserAvatarTag extends StatelessWidget {
 
 class _ShoppingTile extends StatelessWidget {
   final ShoppingItem item;
+  final bool isStarred;
+  final bool isDraft;
   final String? ownerLabel;
   final String? buyerLabel;
   final VoidCallback onToggle;
@@ -1342,6 +1528,8 @@ class _ShoppingTile extends StatelessWidget {
 
   const _ShoppingTile({
     required this.item,
+    required this.isStarred,
+    required this.isDraft,
     required this.onToggle,
     this.ownerLabel,
     this.buyerLabel,
@@ -1354,86 +1542,19 @@ class _ShoppingTile extends StatelessWidget {
   });
 
   Color _itemColor(ShoppingItem item) {
-    final n = item.name.toLowerCase();
-    if (n.contains('milk') || n.contains('yogurt') || n.contains('cheese')) {
-      return const Color(0xFF42A5F5);
-    }
-    if (n.contains('egg')) return const Color(0xFFFFB300);
-    if (n.contains('apple') || n.contains('banana') || n.contains('tomato') || n.contains('veg')) {
-      return const Color(0xFF66BB6A);
-    }
-    if (n.contains('fish') || n.contains('salmon') || n.contains('shrimp')) {
-      return const Color(0xFF5C6BC0);
-    }
-    if (n.contains('chicken') || n.contains('beef') || n.contains('pork') || n.contains('meat')) {
-      return const Color(0xFFEF5350);
-    }
-    if (n.contains('bread') || n.contains('croissant') || n.contains('cake')) {
-      return const Color(0xFFFFB300);
-    }
-    if (n.contains('coffee') || n.contains('tea')) return const Color(0xFF26A69A);
-    if (n.contains('water') || n.contains('juice')) return const Color(0xFF26A69A);
-    if (n.contains('snack') || n.contains('chip') || n.contains('chocolate')) {
-      return const Color(0xFFFF7043);
-    }
-    if (n.contains('rice') || n.contains('pasta') || n.contains('noodle') || n.contains('oil')) {
-      return const Color(0xFFFFA726);
-    }
     switch (item.category) {
       case 'pet': return const Color(0xFF8D6E63);
       case 'household': return const Color(0xFF78909C);
-      case 'frozen': return const Color(0xFF4DD0E1);
-      case 'beverage': return const Color(0xFF26A69A);
-      case 'bakery': return const Color(0xFFFFB300);
+      case 'frozen': return const Color(0xFF4FC3F7);
+      case 'beverage': return const Color(0xFF29B6F6);
+      case 'bakery': return const Color(0xFFFFB74D);
       case 'dairy': return const Color(0xFF42A5F5);
-      case 'seafood': return const Color(0xFF5C6BC0);
+      case 'seafood': return const Color(0xFF26A69A);
       case 'meat': return const Color(0xFFEF5350);
-      case 'produce': return const Color(0xFF66BB6A);
+      case 'produce': return const Color(0xFF4CAF50);
       case 'snacks': return const Color(0xFFFF7043);
       case 'pantry': return const Color(0xFFFFA726);
       default: return Colors.grey.shade400;
-    }
-  }
-
-  IconData _itemIcon(ShoppingItem item) {
-    final n = item.name.toLowerCase();
-    if (n.contains('milk') || n.contains('yogurt') || n.contains('cheese')) {
-      return Icons.local_drink_rounded;
-    }
-    if (n.contains('egg')) return Icons.egg_rounded;
-    if (n.contains('apple') || n.contains('banana') || n.contains('tomato') || n.contains('veg')) {
-      return Icons.eco_rounded;
-    }
-    if (n.contains('fish') || n.contains('salmon') || n.contains('shrimp')) {
-      return Icons.set_meal_rounded;
-    }
-    if (n.contains('chicken') || n.contains('beef') || n.contains('pork') || n.contains('meat')) {
-      return Icons.restaurant_rounded;
-    }
-    if (n.contains('bread') || n.contains('croissant') || n.contains('cake')) {
-      return Icons.bakery_dining_rounded;
-    }
-    if (n.contains('coffee') || n.contains('tea')) return Icons.local_cafe_rounded;
-    if (n.contains('water') || n.contains('juice')) return Icons.local_drink_rounded;
-    if (n.contains('snack') || n.contains('chip') || n.contains('chocolate')) {
-      return Icons.cookie_rounded;
-    }
-    if (n.contains('rice') || n.contains('pasta') || n.contains('noodle') || n.contains('oil')) {
-      return Icons.kitchen_rounded;
-    }
-    switch (item.category) {
-      case 'pet': return Icons.pets_rounded;
-      case 'household': return Icons.cleaning_services_rounded;
-      case 'frozen': return Icons.ac_unit_rounded;
-      case 'beverage': return Icons.local_drink_rounded;
-      case 'bakery': return Icons.bakery_dining_rounded;
-      case 'dairy': return Icons.water_drop_rounded; 
-      case 'seafood': return Icons.set_meal_rounded;
-      case 'meat': return Icons.restaurant_rounded;
-      case 'produce': return Icons.eco_rounded;
-      case 'snacks': return Icons.cookie_rounded;
-      case 'pantry': return Icons.kitchen_rounded;
-      default: return Icons.shopping_bag_rounded;
     }
   }
 
@@ -1492,9 +1613,12 @@ class _ShoppingTile extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         opacity: isDone ? 0.4 : 1.0,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: isEditing ? Color.alphaBlend(editTint, theme.cardColor) : theme.cardColor,
+            color: isStarred
+                ? Color.alphaBlend(Colors.amber.withValues(alpha: 0.14), theme.cardColor)
+                : (isEditing
+                    ? Color.alphaBlend(editTint, theme.cardColor)
+                    : theme.cardColor),
             borderRadius: BorderRadius.circular(16),
             border: isEditing ? Border.all(color: editBorderColor, width: 1.8) : null,
             boxShadow: isEditing
@@ -1533,19 +1657,10 @@ class _ShoppingTile extends StatelessWidget {
                   child: isDone ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
                 ),
                 const SizedBox(width: 14),
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
-                      child: Icon(_itemIcon(item), size: 18, color: color),
-                    ),
-                    if (badgeLabel != null && badgeLabel.isNotEmpty)
-                      Positioned(right: -5, bottom: -5, child: _UserAvatarTag(name: badgeLabel, size: 16)),
-                  ],
-                ),
-                const SizedBox(width: 14),
+                if (badgeLabel != null && badgeLabel.isNotEmpty) ...[
+                  _UserAvatarTag(name: badgeLabel, size: 16),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1555,13 +1670,17 @@ class _ShoppingTile extends StatelessWidget {
                         Row(
                           children: [
                             Icon(
-                              Icons.edit_rounded,
+                              isDraft
+                                  ? Icons.add_circle_outline_rounded
+                                  : Icons.edit_rounded,
                               size: 13,
                               color: colors.primary,
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              l10n?.shoppingEditingItem ?? 'Editing item',
+                              isDraft
+                                  ? '新增项目'
+                                  : (l10n?.shoppingEditingItem ?? 'Editing item'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -1583,6 +1702,8 @@ class _ShoppingTile extends StatelessWidget {
                           child: TextField(
                             controller: editController,
                             focusNode: editFocusNode,
+                            onTapOutside: (_) => onSaveEdit?.call(),
+                            onEditingComplete: () => onSaveEdit?.call(),
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
@@ -1593,7 +1714,9 @@ class _ShoppingTile extends StatelessWidget {
                               contentPadding: const EdgeInsets.symmetric(vertical: 8),
                               border: InputBorder.none,
                               hintText:
-                                  l10n?.shoppingRenameItemHint ?? 'Rename item',
+                                  isDraft
+                                      ? (l10n?.shoppingAddItemHint ?? 'Add item...')
+                                      : (l10n?.shoppingRenameItemHint ?? 'Rename item'),
                               hintStyle: TextStyle(
                                 color: colors.onSurface.withValues(alpha: 0.45),
                                 fontWeight: FontWeight.w500,
@@ -1629,31 +1752,7 @@ class _ShoppingTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (isEditing)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Cancel',
-                        icon: Icon(
-                          Icons.close_rounded,
-                          color: colors.onSurface.withValues(alpha: 0.65),
-                        ),
-                        onPressed: onCancelEdit,
-                        constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
-                        padding: EdgeInsets.zero,
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        tooltip: 'Save',
-                        icon: Icon(Icons.check_circle_rounded, color: colors.primary),
-                        onPressed: onSaveEdit,
-                        constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
-                        padding: EdgeInsets.zero,
-                      ),
-                    ],
-                  )
-                else if (changeTime != null)
+                if (!isEditing && changeTime != null)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
@@ -1677,6 +1776,8 @@ class _ShoppingTile extends StatelessWidget {
                       ),
                     ],
                   )
+                else if (isStarred)
+                  Icon(Icons.star_rounded, color: Colors.amber.shade700, size: 18),
               ],
             ),
           ),
@@ -1695,6 +1796,18 @@ class _SuggestionStat {
     required this.name,
     required this.count,
     required this.lastSeen,
+  });
+}
+
+class _CategoryGroup {
+  final String category;
+  final String title;
+  final List<ShoppingItem> items;
+
+  const _CategoryGroup({
+    required this.category,
+    required this.title,
+    required this.items,
   });
 }
 

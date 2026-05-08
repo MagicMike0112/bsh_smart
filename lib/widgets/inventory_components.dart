@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import '../utils/app_haptics.dart';
-import 'animations.dart'; // NOTE: legacy comment cleaned.
+import 'animations.dart';
 
 class UserFilterChip extends StatelessWidget {
   final String label;

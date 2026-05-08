@@ -5,11 +5,9 @@ import '../l10n/app_localizations.dart';
 
 class FoodCard extends StatelessWidget {
   final FoodItem item;
-  final Function(String action) onAction; // NOTE: legacy comment cleaned.
   final VoidCallback? onTap;
+  final ValueChanged<String> onAction;
 
-  // NOTE: legacy comment cleaned.
-  // NOTE: legacy comment cleaned.
   final Widget? leading;
 
   const FoodCard({
@@ -50,7 +48,6 @@ class FoodCard extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         onTap: onTap,
-        // NOTE: legacy comment cleaned.
         leading: leading ??
             CircleAvatar(
               backgroundColor: bgColor,
@@ -114,7 +111,6 @@ class FoodCard extends StatelessWidget {
           onSelected: (val) {
             onAction(val);
             if (val == 'pet') {
-              // NOTE: legacy comment cleaned.
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(l10n?.foodPetsHappy ?? 'Little Shi & Little Yuan are happy!'),

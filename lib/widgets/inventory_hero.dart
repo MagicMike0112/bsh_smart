@@ -1,4 +1,3 @@
-import 'dart:ui'; // NOTE: legacy comment cleaned.
 import 'package:flutter/material.dart';
 
 class InventoryHeroCard extends StatelessWidget {
@@ -17,7 +16,6 @@ class InventoryHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // NOTE: legacy comment cleaned.
     final gradientColors = [
       const Color(0xFF002E4D), // Deep Navy
       const Color(0xFF005F7F), // Mid Petrol
@@ -26,13 +24,11 @@ class InventoryHeroCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        // NOTE: legacy comment cleaned.
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: gradientColors,
         ),
-        // NOTE: legacy comment cleaned.
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF002E4D).withValues(alpha: 0.4),
@@ -44,13 +40,11 @@ class InventoryHeroCard extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          // NOTE: legacy comment cleaned.
           Positioned(
               right: -40, top: -40, child: _GlassCircle(size: 180, opacity: 0.08)),
           Positioned(
               left: -30, bottom: -60, child: _GlassCircle(size: 200, opacity: 0.06)),
 
-          // NOTE: legacy comment cleaned.
           Positioned.fill(
             child: Container(
               decoration: BoxDecoration(
@@ -63,8 +57,6 @@ class InventoryHeroCard extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Colors.white.withValues(alpha: 0.15), // NOTE: legacy comment cleaned.
-                    Colors.white.withValues(alpha: 0.0),  // NOTE: legacy comment cleaned.
                   ],
                   stops: const [0.0, 0.4],
                 ),
@@ -76,7 +68,6 @@ class InventoryHeroCard extends StatelessWidget {
             padding: const EdgeInsets.all(28),
             child: Column(
               children: [
-                // NOTE: legacy comment cleaned.
                 Column(
                   children: [
                     Text(
@@ -84,7 +75,6 @@ class InventoryHeroCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF81D4FA).withValues(alpha: 0.9), // NOTE: legacy comment cleaned.
                         letterSpacing: 1.2,
                         //uppercase: true,
                       ),
@@ -104,11 +94,9 @@ class InventoryHeroCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 32),
                 
-                // NOTE: legacy comment cleaned.
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.15), // NOTE: legacy comment cleaned.
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                   ),
@@ -180,7 +168,6 @@ class _GlassCircle extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        // NOTE: legacy comment cleaned.
         gradient: RadialGradient(
           colors: [
             Colors.white.withValues(alpha: opacity * 2),

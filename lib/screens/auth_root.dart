@@ -27,8 +27,6 @@ class _AuthRootState extends State<AuthRoot> {
     _maybeOpenGuestList();
   }
 
-  // NOTE: legacy comment cleaned.
-  // NOTE: legacy comment cleaned.
   Future<void> _checkFirstLaunch() async {
     setState(() {
       _initialized = true;
@@ -51,7 +49,6 @@ class _AuthRootState extends State<AuthRoot> {
     });
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> _openLoginScreen({bool allowSkip = false}) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -70,28 +67,22 @@ class _AuthRootState extends State<AuthRoot> {
 
   Future<void> _logout() async {
     await Supabase.instance.client.auth.signOut();
-    // NOTE: legacy comment cleaned.
   }
 
   @override
   Widget build(BuildContext context) {
-    // NOTE: legacy comment cleaned.
     if (!_initialized) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    // NOTE: legacy comment cleaned.
-    // NOTE: legacy comment cleaned.
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
       builder: (context, snapshot) {
         
-        // NOTE: legacy comment cleaned.
         final session = snapshot.data?.session;
         final isLoggedIn = session != null;
-        // NOTE: legacy comment cleaned.
     
         if (!isLoggedIn) {
           _didSyncAfterLogin = false;
@@ -105,7 +96,6 @@ class _AuthRootState extends State<AuthRoot> {
 
         return MainScaffold(
           isLoggedIn: isLoggedIn,
-          // NOTE: legacy comment cleaned.
           onLoginRequested: () => _openLoginScreen(allowSkip: false),
           onLogoutRequested: _logout,
         );

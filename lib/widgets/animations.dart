@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import '../utils/app_haptics.dart';
-import 'package:flutter/services.dart';
 
 class BouncingButton extends StatefulWidget {
   final Widget child;

@@ -54,7 +54,6 @@ class ShoppingArchivePage extends StatelessWidget {
                     ),
                     TextButton(
                       onPressed: () {
-                        repo.clearHistory(); // NOTE: legacy comment cleaned.
                         Navigator.pop(ctx);
                       },
                       style: TextButton.styleFrom(foregroundColor: Colors.red),
@@ -67,17 +66,15 @@ class ShoppingArchivePage extends StatelessWidget {
           ),
         ],
       ),
-      // NOTE: legacy comment cleaned.
       body: AnimatedBuilder(
-        animation: repo, // NOTE: legacy comment cleaned.
+        animation: repo,
         builder: (context, child) {
-          final history = repo.shoppingHistory; // NOTE: legacy comment cleaned.
+          final history = repo.shoppingHistory;
 
           if (history.isEmpty) {
             return _buildEmptyState(context);
           }
 
-          // NOTE: legacy comment cleaned.
           final Map<String, List<ShoppingHistoryItem>> grouped = {};
           for (var item in history) {
             final dateKey = _getDateKey(context, item.date);
@@ -144,7 +141,6 @@ class ShoppingArchivePage extends StatelessWidget {
                                         '${item.name} added back!',
                                   ),
                                   duration: const Duration(seconds: 1),
-                                  behavior: SnackBarBehavior.floating, // NOTE: legacy comment cleaned.
                                 ),
                               );
                             },

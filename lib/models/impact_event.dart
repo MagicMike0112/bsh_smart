@@ -1,6 +1,5 @@
 import '../utils/app_time.dart';
 
-// NOTE: legacy comment cleaned.
 enum ImpactType { 
   eaten, 
   fedToPet, 
@@ -39,7 +38,6 @@ class ImpactEvent {
       'family_id': familyId,
       'user_id': userId,
       'created_at': AppTime.toUtcIso(date),
-      'type': type.name, // NOTE: legacy comment cleaned.
       'quantity': quantity,
       'unit': unit,
       'money_saved': moneySaved,
@@ -53,11 +51,9 @@ class ImpactEvent {
     return ImpactEvent(
       id: json['id'].toString(),
       date: AppTime.parseServerTimestamp(json['created_at']) ?? DateTime.now(),
-      // NOTE: legacy comment cleaned.
       type: ImpactType.values.firstWhere(
         (e) {
             final dbType = json['type'] as String;
-            // NOTE: legacy comment cleaned.
             if (e.name == 'trash' && (dbType == 'trash' || dbType == 'trashed')) {
                 return true;
             }

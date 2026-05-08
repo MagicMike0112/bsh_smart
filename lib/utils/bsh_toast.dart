@@ -4,15 +4,13 @@ import 'package:flutter/material.dart';
 enum BSHToastType { success, error, info, warning }
 
 class BSHToast {
-  // NOTE: legacy comment cleaned.
   static void show(BuildContext context, {
     required String title,
     String? description,
     BSHToastType type = BSHToastType.success,
     Duration duration = const Duration(seconds: 3),
-    VoidCallback? onTap, // NOTE: legacy comment cleaned.
+    VoidCallback? onTap,
   }) {
-    // NOTE: legacy comment cleaned.
     Color bgColor;
     IconData icon;
     Color iconColor = Colors.white;
@@ -36,17 +34,13 @@ class BSHToast {
         break;
     }
 
-    // NOTE: legacy comment cleaned.
     ScaffoldMessenger.of(context).clearSnackBars();
 
-    // NOTE: legacy comment cleaned.
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         elevation: 0,
-        backgroundColor: Colors.transparent, // NOTE: legacy comment cleaned.
         duration: duration,
         padding: EdgeInsets.zero,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20), // NOTE: legacy comment cleaned.
         behavior: SnackBarBehavior.floating,
         
         content: GestureDetector(
@@ -58,7 +52,6 @@ class BSHToast {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
               color: bgColor,
-              borderRadius: BorderRadius.circular(16), // NOTE: legacy comment cleaned.
               boxShadow: [
                 BoxShadow(
                   color: bgColor.withValues(alpha: 0.3),

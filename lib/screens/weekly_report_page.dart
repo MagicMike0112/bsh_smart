@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../repositories/inventory_repository.dart';
 import '../utils/food_icon_mapping.dart';
 import '../utils/app_locale.dart';
+import '../utils/supabase_config.dart';
 import '../l10n/app_localizations.dart';
 
 const Color _reportPrimary = Color(0xFF1B78FF);
@@ -18,12 +19,10 @@ const Color _reportMint = Color(0xFFA3EEB1);
 const Color _reportPeach = Color(0xFFFFCAB0);
 const Color _reportLavender = Color(0xFFDCD6FF);
 const Color _reportSoftRed = Color(0xFFFF8FA3);
-const String _reportApiBaseUrl = 'https://project-study-bsh.vercel.app';
 
-// NOTE: legacy comment cleaned.
 class WeeklyData {
   final double moneySaved;
-  final double moneyWasted; // NOTE: legacy comment cleaned.
+  final double moneyWasted;
   final double co2;
   final double heiScore;
   final bool isHeiLoading;
@@ -83,7 +82,6 @@ class WeeklyData {
   factory WeeklyData.fromJson(Map<String, dynamic> json) {
     return WeeklyData(
       moneySaved: (json['moneySaved'] as num?)?.toDouble() ?? 0.0,
-      // NOTE: legacy comment cleaned.
       moneyWasted: (json['moneyWasted'] as num?)?.toDouble() ?? 0.0,
       co2: (json['co2'] as num).toDouble(),
       heiScore: (json['heiScore'] as num?)?.toDouble() ?? 0.0,
@@ -152,16 +150,13 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
     super.dispose();
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> _loadWeekData(int offset) async {
     final now = DateTime.now();
-    // NOTE: legacy comment cleaned.
     final endDate = now.subtract(Duration(days: 7 * offset));
     final startDate = endDate.subtract(const Duration(days: 7));
     final nextWeekStart = endDate;
     final nextWeekEnd = endDate.add(const Duration(days: 7));
 
-    // NOTE: legacy comment cleaned.
     final events = widget.repo.impactEvents.where((e) {
       return e.date.isAfter(startDate) && e.date.isBefore(endDate);
     }).toList();
@@ -171,11 +166,10 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
     double co2 = 0;
     final currentUniqueItems = <String>{};
     final catCounts = <String, int>{};
-    final itemFreq = <String, int>{}; // NOTE: legacy comment cleaned.
     final rawItemNamesForAi = <String>[];
+    final itemFreq = <String, int>{};
 
     for (var e in events) {
-      // NOTE: legacy comment cleaned.
       if (e.type == ImpactType.eaten || e.type == ImpactType.fedToPet) {
         moneySaved += e.moneySaved;
         co2 += e.co2Saved;
@@ -185,27 +179,20 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
           currentUniqueItems.add(name);
           rawItemNamesForAi.add(name);
 
-          // NOTE: legacy comment cleaned.
           itemFreq[name] = (itemFreq[name] ?? 0) + 1;
 
-          // NOTE: legacy comment cleaned.
           final key = _inferCategory(e.itemCategory, name);
           catCounts[key] = (catCounts[key] ?? 0) + 1;
         }
       }
-      // NOTE: legacy comment cleaned.
       else if (e.type == ImpactType.trash) {
-        // NOTE: legacy comment cleaned.
-        // NOTE: legacy comment cleaned.
         moneyWasted += e.moneySaved;
       }
     }
 
-    // NOTE: legacy comment cleaned.
     final sortedTopItems = Map.fromEntries(
         itemFreq.entries.toList()..sort((a, b) => b.value.compareTo(a.value)));
 
-    // NOTE: legacy comment cleaned.
     WeeklyData? cachedData = _memoryCache[offset];
     if (cachedData == null) {
       cachedData = await _loadFromDisk(offset);
@@ -216,7 +203,6 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
 
     final heiSnapshot = _buildHeiSnapshot(itemFreq);
 
-    // NOTE: legacy comment cleaned.
     final plannedMealsThisWeek = _buildPlannedMealsPayload(startDate, endDate);
     final plannedMealsNextWeek =
         _buildPlannedMealsPayload(nextWeekStart, nextWeekEnd);
@@ -254,7 +240,6 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
       }
     }
 
-    // NOTE: legacy comment cleaned.
     final newData = WeeklyData(
       moneySaved: moneySaved,
       moneyWasted: moneyWasted,
@@ -284,7 +269,6 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
       await _updateHeiScore(offset, itemFreq, heiSnapshot);
     }
 
-    // NOTE: legacy comment cleaned.
     if (!canUseCachedAi && currentUniqueItems.isNotEmpty) {
       await _fetchAiInsight(
         offset,
@@ -319,7 +303,7 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
   Future<WeeklyData?> _loadFromDisk(int offset) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final key = 'weekly_report_v2_$offset'; // NOTE: legacy comment cleaned.
+      final key = 'weekly_report_v2_$offset';
       final jsonString = prefs.getString(key);
       if (jsonString != null) {
         return WeeklyData.fromJson(jsonDecode(jsonString));
@@ -350,7 +334,7 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
     List<Map<String, dynamic>> plannedMealsNextWeek,
   ) async {
     try {
-      final uri = Uri.parse('https://project-study-bsh.vercel.app/api/recipe');
+      final uri = Uri.parse('$kBackendApiUrl/api/recipe');
       final locale = AppLocale.fromContext(context);
       final historyContext = _buildWeeklyComparisonContext(weekOffset: offset);
       final consumptionCounts = itemFreq.map((k, v) => MapEntry(k, v));
@@ -585,7 +569,7 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
   Future<_HeiApiResult?> _fetchHeiScoreFromBackend(
       Map<String, int> itemFreq) async {
     if (itemFreq.isEmpty) return null;
-    final uri = Uri.parse('$_reportApiBaseUrl/api/hei-score');
+    final uri = Uri.parse('$kBackendApiUrl/api/hei-score');
     final locale = AppLocale.fromContext(context);
     final items =
         itemFreq.entries.map((e) => {'name': e.key, 'count': e.value}).toList();
@@ -1123,7 +1107,6 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
 
                   const SizedBox(height: 24),
 
-                  // NOTE: legacy comment cleaned.
                   _HeiScorecard(
                     score: data.heiScore,
                     isLoading: data.isHeiLoading,
@@ -1153,7 +1136,6 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
                     const SizedBox(height: 24),
                   ],
 
-                  // NOTE: legacy comment cleaned.
                   if (data.topItems.isNotEmpty) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,

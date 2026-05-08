@@ -5,34 +5,38 @@ import 'package:flutter/material.dart';
 class PullToRefreshCue extends StatelessWidget {
   final double progress;
   final bool armed;
+  final bool refreshing;
   final Color color;
   final String hintText;
   final String releaseText;
+  final String refreshingText;
 
   const PullToRefreshCue({
     super.key,
     required this.progress,
     required this.armed,
+    this.refreshing = false,
     required this.color,
     this.hintText = 'Pull to refresh',
     this.releaseText = 'Release to refresh',
+    this.refreshingText = 'Refreshing...',
   });
 
   @override
   Widget build(BuildContext context) {
     final p = progress.clamp(0.0, 1.2);
-    final visible = p > 0.02;
+    final visible = p > 0.02 || refreshing;
     if (!visible) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
-    final opacity = (p <= 1 ? p : 1).toDouble();
+    final opacity = refreshing ? 1.0 : (p <= 1 ? p : 1).toDouble();
     final eased = Curves.easeOutCubic.transform(opacity);
-    final y = -24 + (eased * 28);
+    final y = refreshing ? 4.0 : -24 + (eased * 28);
     final readiness = p.clamp(0.0, 1.0).toDouble();
-    final statusColor = armed ? const Color(0xFF16A34A) : color;
+    final statusColor = (armed || refreshing) ? const Color(0xFF16A34A) : color;
     final surface = theme.cardColor;
     final textColor = theme.colorScheme.onSurface.withValues(alpha: 0.82);
-    final assistText = armed ? releaseText : hintText;
+    final assistText = refreshing ? refreshingText : (armed ? releaseText : hintText);
     final percentText = '${(readiness * 100).round()}%';
 
     return IgnorePointer(
@@ -46,7 +50,7 @@ class PullToRefreshCue extends StatelessWidget {
               child: AnimatedScale(
                 duration: const Duration(milliseconds: 120),
                 curve: Curves.easeOut,
-                scale: armed ? 1.03 : 1.0,
+                scale: (armed || refreshing) ? 1.03 : 1.0,
                 child: Container(
                   constraints: const BoxConstraints(minWidth: 182),
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
@@ -84,14 +88,24 @@ class PullToRefreshCue extends StatelessWidget {
                               child: AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 140),
                                 transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: child),
-                                child: armed
-                                    ? Icon(
-                                        Icons.check_rounded,
-                                        key: const ValueKey('armed'),
-                                        size: 14,
-                                        color: statusColor,
+                                child: refreshing
+                                    ? SizedBox(
+                                        key: const ValueKey('refreshing'),
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: statusColor,
+                                        ),
                                       )
-                                    : Transform.rotate(
+                                    : armed
+                                        ? Icon(
+                                            Icons.check_rounded,
+                                            key: const ValueKey('armed'),
+                                            size: 14,
+                                            color: statusColor,
+                                          )
+                                        : Transform.rotate(
                                         key: const ValueKey('pulling'),
                                         angle: math.pi * (1 - readiness),
                                         child: Icon(
@@ -113,14 +127,15 @@ class PullToRefreshCue extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            percentText,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: statusColor,
+                          if (!refreshing)
+                            Text(
+                              percentText,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: statusColor,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 7),
@@ -133,7 +148,7 @@ class PullToRefreshCue extends StatelessWidget {
                             children: [
                               Container(color: statusColor.withValues(alpha: 0.16)),
                               FractionallySizedBox(
-                                widthFactor: readiness,
+                                widthFactor: refreshing ? 1.0 : readiness,
                                 child: Container(
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(

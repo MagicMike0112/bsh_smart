@@ -652,5 +652,4 @@ bool _isPureNumber(String token) {
 // "oats 500g" -> assets/food_icons/oat.png
 // "Basil leaves" -> assets/food_icons/basil.png
 // "daily necessities" / "household detergent" -> assets/food_icons/daily_necessities.png
-// NOTE: legacy comment cleaned.
 

@@ -16,10 +16,8 @@ import '../utils/reveal_route.dart';
 import '../models/food_item.dart';
 import '../repositories/inventory_repository.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/supabase_config.dart';
 
-const String kBackendBaseUrl = 'https://project-study-bsh.vercel.app';
-
-// NOTE: legacy comment cleaned.
 enum StorageScanMode { receipt, fridge }
 
 class AddFoodPage extends StatefulWidget {
@@ -48,7 +46,6 @@ class _AddFoodPageState extends State<AddFoodPage>
   late AnimationController _rippleController;
   late Animation<double> _rippleAnimation;
 
-  // NOTE: legacy comment cleaned.
   final _formKey = GlobalKey<FormState>();
   late String _name;
   late double _qty;
@@ -58,19 +55,16 @@ class _AddFoodPageState extends State<AddFoodPage>
   late String _note;
   late String _categoryKey;
 
-  // NOTE: legacy comment cleaned.
   late DateTime _purchased;
   DateTime? _openDate;
   DateTime? _bestBefore;
 
   DateTime? _expiry;
 
-  // NOTE: legacy comment cleaned.
   bool _isPredictingExpiry = false;
   DateTime? _predictedExpiryFromAi;
   String? _predictionError;
 
-  // NOTE: legacy comment cleaned.
   final ImagePicker _picker = ImagePicker();
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _isProcessing = false;
@@ -84,7 +78,6 @@ class _AddFoodPageState extends State<AddFoodPage>
   bool _isMiDevice = false;
   bool _depsReady = false;
 
-  // NOTE: legacy comment cleaned.
   StorageScanMode _scanMode = StorageScanMode.receipt;
   StorageScanMode? _activeProcessingScanMode;
 
@@ -405,7 +398,7 @@ class _AddFoodPageState extends State<AddFoodPage>
     setState(() => _isProcessing = true);
 
     try {
-      final uri = Uri.parse('$kBackendBaseUrl/api/parse-ingredient');
+      final uri = Uri.parse('$kBackendApiUrl/api/parse-ingredient');
       final locale = AppLocale.fromContext(context);
 
       List<_ScannedItem> fallbackItems() => _parseVoiceInputLocally(trimmed);
@@ -754,7 +747,7 @@ class _AddFoodPageState extends State<AddFoodPage>
     });
 
     try {
-      final uri = Uri.parse('$kBackendBaseUrl/api/recipe');
+      final uri = Uri.parse('$kBackendApiUrl/api/recipe');
       final locale = AppLocale.fromContext(context);
       final body = <String, dynamic>{
         'name': _name.trim(),
@@ -788,7 +781,6 @@ class _AddFoodPageState extends State<AddFoodPage>
       setState(() {
         _predictedExpiryFromAi = predictedDate;
         _expiry = predictedDate;
-        _bestBefore = predictedDate; // NOTE: legacy comment cleaned.
         _predictionError = null;
       });
 
@@ -897,7 +889,7 @@ class _AddFoodPageState extends State<AddFoodPage>
     final locale = AppLocale.fromContext(context);
     final bytes = await xfile.readAsBytes();
     final base64Str = base64Encode(bytes);
-    final uri = Uri.parse('$kBackendBaseUrl/api/scan-inventory');
+    final uri = Uri.parse('$kBackendApiUrl/api/scan-inventory');
 
     final resp = await http.post(
       uri,
@@ -1056,7 +1048,6 @@ class _AddFoodPageState extends State<AddFoodPage>
     });
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> _toggleListening() async {
     final l10n = AppLocalizations.of(context);
     if (_isProcessing) return;
@@ -1300,10 +1291,13 @@ class _AddFoodPageState extends State<AddFoodPage>
                   decoration:
                       _inputDecoration(context, l10n?.addFoodNameLabel ?? 'Name', Icons.edit_outlined),
                   onChanged: (v) {
-                    setState(() {
-                      _name = v;
+                    _name = v;
+                    // Avoid rebuilding the entire page on each keystroke.
+                    // Only trigger UI update when we actually need to clear
+                    // a previously predicted expiry result.
+                    if (_predictedExpiryFromAi != null) {
                       _resetPrediction();
-                    });
+                    }
                   },
                   onSaved: (v) => _name = v ?? '',
                   validator: (v) => v!.isEmpty ? (l10n?.addFoodRequired ?? 'Required') : null,

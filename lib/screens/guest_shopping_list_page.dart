@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'dart:async'; // NOTE: legacy comment cleaned.
 import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,13 +21,10 @@ class GuestShoppingListPage extends StatefulWidget {
     this.lookupById = false,
   });
 
-  // NOTE: legacy comment cleaned.
   static String? resolveToken(RouteSettings settings) {
-    // NOTE: legacy comment cleaned.
     final args = settings.arguments;
     if (args is String && args.trim().isNotEmpty) return args.trim();
     
-    // NOTE: legacy comment cleaned.
     if (settings.name != null) {
       final uri = Uri.tryParse(settings.name!);
       final pathSegments = uri?.pathSegments ?? const <String>[];
@@ -39,7 +35,6 @@ class GuestShoppingListPage extends StatefulWidget {
       if (token != null && token.isNotEmpty) return token;
     }
 
-    // NOTE: legacy comment cleaned.
     final fragment = Uri.base.fragment;
     if (fragment.isNotEmpty) {
       var frag = fragment;
@@ -67,7 +62,6 @@ class GuestShoppingListPage extends StatefulWidget {
 }
 
 class _GuestShoppingListPageState extends State<GuestShoppingListPage> {
-  // NOTE: legacy comment cleaned.
   late GuestShoppingRepository _repo;
   final TextEditingController _inputController = TextEditingController();
   
@@ -76,20 +70,18 @@ class _GuestShoppingListPageState extends State<GuestShoppingListPage> {
   
   bool _didRetryLoad = false;
   bool _isRetrying = false;
-  bool _isInitializing = true; // NOTE: legacy comment cleaned.
   bool _didAutoBack = false;
+  bool _isInitializing = false;
 
   @override
   void initState() {
     super.initState();
-    // NOTE: legacy comment cleaned.
     _repo = GuestShoppingRepository(
       shareToken: widget.shareToken,
       lookupById: widget.lookupById,
     );
     _repo.addListener(_onRepoChanged);
     
-    // NOTE: legacy comment cleaned.
     _initLoad();
   }
 
@@ -105,30 +97,22 @@ class _GuestShoppingListPageState extends State<GuestShoppingListPage> {
     if (mounted) setState(() {});
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> _initLoad() async {
     if (mounted) setState(() => _isInitializing = true);
 
     try {
-      // NOTE: legacy comment cleaned.
       if (kIsWeb) {
         await Future.delayed(const Duration(milliseconds: 200));
       }
 
-      // NOTE: legacy comment cleaned.
-      // NOTE: legacy comment cleaned.
       await _waitForAuthSession();
 
-      // NOTE: legacy comment cleaned.
       await _reverifyToken();
 
-      // NOTE: legacy comment cleaned.
       await _loadGuestName();
 
-      // NOTE: legacy comment cleaned.
       await _repo.load();
 
-      // NOTE: legacy comment cleaned.
       if (_repo.error == null) {
         await _clearForceReloadFlag();
       } else {
@@ -141,49 +125,39 @@ class _GuestShoppingListPageState extends State<GuestShoppingListPage> {
     }
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> _waitForAuthSession() async {
     final auth = Supabase.instance.client.auth;
     if (auth.currentSession != null) return;
 
     debugPrint('GuestList: No session found, waiting or signing in anonymously...');
     
-    // NOTE: legacy comment cleaned.
     try {
       await auth.onAuthStateChange.firstWhere(
         (data) => data.session != null,
       ).timeout(const Duration(seconds: 2));
     } catch (_) {
-      // NOTE: legacy comment cleaned.
       if (auth.currentSession == null) {
         debugPrint('GuestList: Still no session, forcing anonymous sign in.');
         try {
           await auth.signInAnonymously();
         } catch (e) {
           debugPrint('GuestList: Anonymous sign in failed: $e');
-          // NOTE: legacy comment cleaned.
         }
       }
     }
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> _reverifyToken() async {
     if (!kIsWeb) return;
     
-    // NOTE: legacy comment cleaned.
     final urlToken = GuestShoppingListPage.resolveToken(const RouteSettings());
     
-    // NOTE: legacy comment cleaned.
-    // NOTE: legacy comment cleaned.
     if (urlToken != null && urlToken.isNotEmpty && urlToken != _repo.shareToken) {
       debugPrint('GuestList: Token mismatch detected. Replacing "${_repo.shareToken}" with "$urlToken"');
       
-      // NOTE: legacy comment cleaned.
       _repo.removeListener(_onRepoChanged);
       _repo.disposeRealtime();
 
-      // NOTE: legacy comment cleaned.
       _repo = GuestShoppingRepository(
         shareToken: urlToken,
         lookupById: widget.lookupById,
@@ -192,7 +166,6 @@ class _GuestShoppingListPageState extends State<GuestShoppingListPage> {
     }
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> _handleLoadError() async {
     if (_repo.error != null &&
         _repo.error!.toLowerCase().contains('not found') &&
@@ -440,12 +413,6 @@ class _GuestShoppingListPageState extends State<GuestShoppingListPage> {
             ),
         ],
       ),
-      // NOTE: legacy comment cleaned.
-      // NOTE: legacy comment cleaned.
-      // NOTE: legacy comment cleaned.
-      // NOTE: legacy comment cleaned.
-      // NOTE: legacy comment cleaned.
-      // NOTE: legacy comment cleaned.
       body: (_isInitializing || (_repo.isLoading && !_isRetrying))
           ? Center(
               child: Column(
@@ -619,10 +586,6 @@ class _GuestShoppingListPageState extends State<GuestShoppingListPage> {
             const SizedBox(height: 24),
             FilledButton.tonal(
               onPressed: () {
-                // NOTE: legacy comment cleaned.
-                // NOTE: legacy comment cleaned.
-                // NOTE: legacy comment cleaned.
-                // NOTE: legacy comment cleaned.
                 setState(() {
                   _didRetryLoad = false; 
                   _isRetrying = false;

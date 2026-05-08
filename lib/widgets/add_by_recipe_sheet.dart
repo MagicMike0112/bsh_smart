@@ -1,8 +1,6 @@
 // lib/widgets/add_by_recipe_sheet.dart
 import 'dart:convert';
-import 'dart:io'; // NOTE: legacy comment cleaned.
-import 'package:flutter/foundation.dart'
-    show kIsWeb; // NOTE: legacy comment cleaned.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../repositories/inventory_repository.dart';
 import '../utils/app_haptics.dart';
 import '../utils/app_locale.dart';
+import '../utils/supabase_config.dart';
 import '../l10n/app_localizations.dart';
 import '../screens/login_page.dart';
 
@@ -29,15 +28,13 @@ class _AddByRecipeSheetState extends State<AddByRecipeSheet> {
   List<Map<String, dynamic>> _detectedItems = [];
 
   final ImagePicker _picker = ImagePicker();
-  static const String _backendUrl =
-      'https://project-study-bsh.vercel.app/api/shop-by-recipe';
+  static const String _backendUrl = '$kBackendApiUrl/api/shop-by-recipe';
   static const Color _brandBlue = Color(0xFF1B78FF);
   static const Color _brandBlueDeep = Color(0xFF135BE8);
   static const Color _brandGreen = Color(0xFF16A34A);
 
   bool get _isLoggedIn => Supabase.instance.client.auth.currentSession != null;
 
-  // NOTE: legacy comment cleaned.
   Future<void> _pickImage(ImageSource source) async {
     if (!_isLoggedIn) {
       _showLoginRequiredAction();
@@ -46,7 +43,6 @@ class _AddByRecipeSheetState extends State<AddByRecipeSheet> {
     try {
       if (source == ImageSource.gallery) {
         final List<XFile> picked = await _picker.pickMultiImage(
-          imageQuality: 70, // NOTE: legacy comment cleaned.
         );
         if (picked.isNotEmpty) setState(() => _selectedImages.addAll(picked));
       } else {
@@ -380,12 +376,10 @@ class _AddByRecipeSheetState extends State<AddByRecipeSheet> {
             ),
             const SizedBox(height: 16),
 
-            // NOTE: legacy comment cleaned.
             SizedBox(
               height: 74,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none, // NOTE: legacy comment cleaned.
                 children: [
                   _ImageActionButton(
                     icon: Icons.add_a_photo,
@@ -405,7 +399,6 @@ class _AddByRecipeSheetState extends State<AddByRecipeSheet> {
                   if (_selectedImages.isNotEmpty)
                     const VerticalDivider(width: 24, indent: 10, endIndent: 10),
 
-                  // NOTE: legacy comment cleaned.
                   ..._selectedImages.map((img) => Padding(
                         padding: const EdgeInsets.only(right: 14.0, top: 4),
                         child: Stack(
@@ -429,13 +422,30 @@ class _AddByRecipeSheetState extends State<AddByRecipeSheet> {
                               ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(11),
-                                child: kIsWeb
-                                    ? Image.network(img.path, fit: BoxFit.cover)
-                                    : Image.file(File(img.path),
-                                        fit: BoxFit.cover),
+                                child: FutureBuilder<Uint8List>(
+                                  future: img.readAsBytes(),
+                                  builder: (context, snapshot) {
+                                    if (snapshot.hasData) {
+                                      return Image.memory(
+                                        snapshot.data!,
+                                        fit: BoxFit.cover,
+                                      );
+                                    }
+                                    return Container(
+                                      color: subtleBg,
+                                      alignment: Alignment.center,
+                                      child: const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
-                            // NOTE: legacy comment cleaned.
                             Positioned(
                               right: -6,
                               top: -6,

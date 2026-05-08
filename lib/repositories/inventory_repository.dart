@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,8 +11,10 @@ import 'package:http/http.dart' as http;
 
 import '../models/food_item.dart';
 import '../services/notification_service.dart';
+import '../services/shopping_category_classifier.dart';
 import '../utils/app_locale.dart';
 import '../utils/impact_calculator.dart';
+import '../utils/supabase_config.dart';
 
 // ================== Internal Models ==================
 import '../models/shopping_item.dart';
@@ -30,7 +33,11 @@ enum MigrationPhase { idle, preparing, migrating, cleaning, completed, failed }
 // ================== The Repository ==================
 
 class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
+  static const bool mlShoppingClassifierEnabled = true;
+  static const double mlShoppingClassifierThreshold = 0.55;
+
   final SupabaseClient _supabase = Supabase.instance.client;
+  final ShoppingCategoryEngine _shoppingCategoryEngine;
 
   RealtimeChannel? _inventoryChannel;
   RealtimeChannel? _shoppingChannel;
@@ -63,6 +70,18 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
   bool get hasPendingUploads => _pendingUploads.isNotEmpty;
+
+  // Error state for UI feedback
+  String? _lastError;
+  String? get lastError => _lastError;
+  void clearError() { _lastError = null; notifyListeners(); }
+
+  /// Sets an error and notifies listeners so UI can react.
+  void _setError(String? message) {
+    _lastError = message;
+    if (message != null) debugPrint('[InventoryRepo] Error: $message');
+    notifyListeners();
+  }
 
   // Migration status
   MigrationPhase _migrationPhase = MigrationPhase.idle;
@@ -97,7 +116,10 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
   String get currentFamilyName => _currentFamilyName ?? 'My Home';
   String get currentUserName => _currentUserName ?? _currentUserEmail ?? 'User';
 
-  InventoryRepository._() {
+  InventoryRepository._({
+    ShoppingCategoryEngine? shoppingCategoryEngine,
+  }) : _shoppingCategoryEngine =
+           shoppingCategoryEngine ?? ShoppingCategoryClassifier() {
     _initAuthListener();
   }
 
@@ -214,13 +236,14 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     await prefs.setBool('is_shared_usage_v1', isShared);
   }
 
+  /// Predict expiry date using the backend AI service.
+  /// Returns null if prediction fails (UI should fall back to manual date).
   Future<DateTime?> predictExpiryDate(
       String name, String location, DateTime purchasedDate) async {
-    const String baseUrl = 'https://project-study-bsh.vercel.app';
     try {
       final locale = await AppLocale.fromPreferencesOrSystem();
       final response = await http.post(
-        Uri.parse('$baseUrl/api/recipe'),
+        Uri.parse('$kBackendApiUrl/api/recipe'),
         headers: {
           'Content-Type': 'application/json',
           'Accept-Language': locale,
@@ -239,9 +262,11 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
         if (data['predictedExpiry'] != null) {
           return DateTime.tryParse(data['predictedExpiry']);
         }
+      } else {
+        debugPrint('AI Prediction HTTP ${response.statusCode}: ${response.body}');
       }
     } catch (e) {
-      debugPrint("AI Prediction Error: $e");
+      debugPrint('predictExpiryDate error: $e');
     }
     return null;
   }
@@ -714,12 +739,51 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  /// Splits a list into chunks of [chunkSize].
   List<List<T>> _chunkList<T>(List<T> list, int chunkSize) {
     List<List<T>> chunks = [];
     for (var i = 0; i < list.length; i += chunkSize) {
       chunks.add(list.sublist(i, min(i + chunkSize, list.length)));
     }
     return chunks;
+  }
+
+  /// Fetches the server manifest (id + updated_at) for incremental sync.
+  /// Returns a map of id -> lastUpdated timestamp.
+  Future<Map<String, DateTime?>> _fetchManifest(String table) async {
+    final manifest = await _supabase
+        .from(table)
+        .select('id, updated_at')
+        .eq('family_id', _currentFamilyId!);
+    return {
+      for (var m in (manifest as List))
+        m['id'].toString():
+            DateTime.tryParse(m['updated_at']?.toString() ?? '')
+    };
+  }
+
+  /// Determines which IDs need fetching based on server vs local timestamps.
+  /// [pendingIds] are excluded from server-side checks (local edits take priority).
+  Set<String> _findIdsToFetch(
+    Map<String, DateTime?> serverMap,
+    Map<String, dynamic> localMap,
+    Set<String> pendingIds,
+  ) {
+    final ids = <String>{};
+    for (var entry in serverMap.entries) {
+      final serverTime = entry.value;
+      final localItem = localMap[entry.key];
+      if (localItem == null) {
+        ids.add(entry.key);
+      } else if (!pendingIds.contains(entry.key)) {
+        if (serverTime != null &&
+            (localItem.updatedAt == null ||
+                serverTime.isAfter(localItem.updatedAt!))) {
+          ids.add(entry.key);
+        }
+      }
+    }
+    return ids;
   }
 
   // >>>>>> SMART SYNC LOGIC ENDS <<<<<<
@@ -1217,9 +1281,10 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     await _fetchAllData();
   }
 
+  /// Adds a new food item to inventory.
+  /// On network failure, queues the action for later sync.
   Future<void> addItem(FoodItem item) async {
     final effectiveOwner = currentUserName;
-    // Set updatedAt initially
     final optimisticItem =
         item.copyWith(ownerName: effectiveOwner, updatedAt: DateTime.now());
     _items.insert(0, optimisticItem);
@@ -1232,8 +1297,10 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
 
     try {
       await _ensureFamily();
-      if (_currentFamilyId == null)
-        throw Exception("Cannot sync: No family context");
+      if (_currentFamilyId == null) {
+        _setError('无法同步：未找到家庭上下文');
+        return;
+      }
 
       var payload = optimisticItem.toJson();
       if (!_isSharedUsage) {
@@ -1246,11 +1313,15 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
           .insert(payload)
           .timeout(const Duration(seconds: 5));
       await _checkAutoRefill(item);
+      _setError(null); // Clear error on success
     } catch (e) {
+      debugPrint('addItem sync error: $e');
       await _queueOfflineAction('inventory_items', optimisticItem.toJson());
+      _setError('物品已保存到本地，将在网络恢复后同步');
     }
   }
 
+  /// Updates an existing food item.
   Future<void> updateItem(FoodItem item) async {
     final updatedItem = item.copyWith(updatedAt: DateTime.now());
     final idx = _items.indexWhere((i) => i.id == item.id);
@@ -1275,8 +1346,11 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
           .eq('id', item.id)
           .timeout(const Duration(seconds: 5));
       await _checkAutoRefill(item);
+      _setError(null);
     } catch (e) {
+      debugPrint('updateItem sync error: $e');
       await _queueOfflineAction('inventory_items', updatedItem.toJson());
+      _setError('更新已保存到本地');
     }
   }
 
@@ -1313,6 +1387,7 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Deletes a food item by ID.
   Future<void> deleteItem(String id) async {
     _items.removeWhere((i) => i.id == id);
     notifyListeners();
@@ -1325,7 +1400,8 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
           .eq('id', id)
           .timeout(const Duration(seconds: 5));
     } catch (e) {
-      debugPrint('Delete sync error: $e');
+      debugPrint('deleteItem sync error: $e');
+      await _queueOfflineDelete('inventory_items', id);
     }
   }
 
@@ -1510,6 +1586,7 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     _lastActivityAt = latest;
   }
 
+  /// Saves or updates a shopping list item.
   Future<void> saveShoppingItem(ShoppingItem item) async {
     final createdAt = item.createdAt ?? DateTime.now();
     final ownerName =
@@ -1596,6 +1673,7 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     await saveShoppingItem(updated);
   }
 
+  /// Deletes a shopping item.
   Future<void> deleteShoppingItem(ShoppingItem item) async {
     _activeShoppingList.removeWhere((i) => i.id == item.id);
     notifyListeners();
@@ -1604,7 +1682,7 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       await _supabase.from('shopping_items').delete().eq('id', item.id);
       if (item.isChecked) await removeRecentHistoryItem(item.name);
     } catch (e) {
-      debugPrint('Delete shopping error: $e');
+      debugPrint('deleteShoppingItem error: $e');
     }
   }
 
@@ -1757,6 +1835,7 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Persists all in-memory data to SharedPreferences for offline support.
   Future<void> _saveLocalCache() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1777,15 +1856,9 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
           jsonEncode(_mealPlans.map((e) => e.toLocalJson()).toList()));
       await prefs.setString('pending_uploads', jsonEncode(_pendingUploads));
 
-      final threeDayEnabled =
-          prefs.getBool(kThreeDayReminderEnabledPrefKey) ?? true;
-      if (threeDayEnabled) {
-        await NotificationService().scheduleThreeDayExpiryReminders(
-          items: getActiveItems(),
-        );
-      } else {
-        await NotificationService().cancelThreeDayExpiryReminders();
-      }
+      await NotificationService().syncSchedulesFromPreferences(
+        activeItems: getActiveItems(),
+      );
     } catch (_) {}
   }
 
@@ -1962,69 +2035,43 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     await _saveCategoryMemory();
   }
 
-  String _normalizeName(String name) {
-    var value = name.toLowerCase().trim();
-    value = value.replaceAll(
-        RegExp(r'[\(\)\[\]\{\},.;:!@#\$%\^&\*\-\+\=_~/\\|]'), ' ');
-    value = value.replaceAll(RegExp(r'[^a-z0-9\u4e00-\u9fff\s]'), ' ');
-    final parts =
-        value.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  Future<String> classifyShoppingCategory(
+    String name, {
+    String? existingCategory,
+  }) async {
+    final fallback =
+        inferCategoryForName(name, existingCategory: existingCategory) ??
+        'general';
 
-    const stopWords = {
-      'kg',
-      'g',
-      'gram',
-      'grams',
-      'ml',
-      'l',
-      'liter',
-      'litre',
-      'oz',
-      'lb',
-      'pcs',
-      'pc',
-      'pack',
-      'pkg',
-      'box',
-      'bottle',
-      'bag',
-      'can',
-      'jar',
-      'ct',
-      'dozen',
-      'fresh',
-      'organic',
-      'low',
-      'fat',
-      'lowfat',
-      'nonfat',
-      'skim',
-      'whole',
-      'unsweetened',
-      'sweetened',
-      'light',
-      'extra',
-      'large',
-      'small',
-      'medium',
-      'mini',
-      'frozen',
-      'raw',
-      'cooked',
-      'cut',
-      'seedless',
-      'boneless',
-      'skinless',
-    };
-
-    final filtered = <String>[];
-    for (final part in parts) {
-      if (stopWords.contains(part)) continue;
-      if (RegExp(r'^\d+(\.\d+)?$').hasMatch(part)) continue;
-      filtered.add(part);
+    if (!mlShoppingClassifierEnabled) {
+      return fallback;
     }
 
-    return filtered.join(' ');
+    try {
+      final prediction = await _shoppingCategoryEngine.predict(name);
+      if (prediction == null) return fallback;
+      final cleaned = _cleanCategoryKey(prediction.category) ?? 'general';
+      final useMl = prediction.confidence >= mlShoppingClassifierThreshold &&
+          cleaned != 'general';
+      final result = useMl ? cleaned : fallback;
+      if (kDebugMode) {
+        debugPrint(
+          '[ShoppingML] name="$name", category="$result", '
+          'pred="$cleaned", conf=${prediction.confidence.toStringAsFixed(3)}, '
+          'source=${useMl ? 'ml' : 'fallback'}',
+        );
+      }
+      return result;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[ShoppingML] classify failed, using fallback: $e');
+      }
+      return fallback;
+    }
+  }
+
+  String _normalizeName(String name) {
+    return ShoppingCategoryTextPreprocessor.normalizeName(name);
   }
 
   String? _cleanCategoryKey(String? raw) {
@@ -2073,6 +2120,26 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'broccoli',
       'mushroom',
       'fruit',
+      '苹果',
+      '香蕉',
+      '番茄',
+      '西红柿',
+      '生菜',
+      '菠菜',
+      '蔬菜',
+      '青菜',
+      '胡萝卜',
+      '洋葱',
+      '土豆',
+      '马铃薯',
+      '辣椒',
+      '黄瓜',
+      '西兰花',
+      '蘑菇',
+      '水果',
+      '菜花',
+      '卷心菜',
+      '白菜',
     ])) {
       return 'produce';
     }
@@ -2084,6 +2151,16 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'butter',
       'cream',
       'egg',
+      'milk',
+      '牛奶',
+      '酸奶',
+      '优格',
+      '奶酪',
+      '芝士',
+      '黄油',
+      '奶油',
+      '鸡蛋',
+      '蛋',
     ])) {
       return 'dairy';
     }
@@ -2097,6 +2174,15 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'ham',
       'bacon',
       'meat',
+      '牛肉',
+      '猪肉',
+      '鸡肉',
+      '火鸡',
+      '香肠',
+      '火腿',
+      '培根',
+      '肉',
+      '肉类',
     ])) {
       return 'meat';
     }
@@ -2108,6 +2194,14 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'tuna',
       'crab',
       'seafood',
+      '鱼',
+      '三文鱼',
+      '鲑鱼',
+      '虾',
+      '金枪鱼',
+      '蟹',
+      '海鲜',
+      '贝类',
     ])) {
       return 'seafood';
     }
@@ -2120,6 +2214,14 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'bagel',
       'pastry',
       'flour',
+      '面包',
+      '蛋糕',
+      '可颂',
+      '馒头',
+      '贝果',
+      '糕点',
+      '面粉',
+      '吐司',
     ])) {
       return 'bakery';
     }
@@ -2129,6 +2231,11 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'ice cream',
       'dumpling',
       'pizza',
+      '冷冻',
+      '冰淇淋',
+      '饺子',
+      '披萨',
+      '速冻',
     ])) {
       return 'frozen';
     }
@@ -2142,6 +2249,17 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'wine',
       'soda',
       'drink',
+      '水',
+      '矿泉水',
+      '果汁',
+      '咖啡',
+      '茶',
+      '啤酒',
+      '红酒',
+      '葡萄酒',
+      '汽水',
+      '饮料',
+      '可乐',
     ])) {
       return 'beverage';
     }
@@ -2157,6 +2275,21 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'vinegar',
       'soy',
       'canned',
+      '米',
+      '大米',
+      '米饭',
+      '面',
+      '面条',
+      '意面',
+      '油',
+      '酱',
+      '酱油',
+      '盐',
+      '糖',
+      '醋',
+      '罐头',
+      '调料',
+      '调味料',
     ])) {
       return 'pantry';
     }
@@ -2169,6 +2302,13 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'candy',
       'nuts',
       'cracker',
+      '零食',
+      '薯片',
+      '巧克力',
+      '饼干',
+      '糖果',
+      '坚果',
+      '苏打饼',
     ])) {
       return 'snacks';
     }
@@ -2181,6 +2321,13 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'detergent',
       'toilet',
       'trash',
+      '纸巾',
+      '卫生纸',
+      '肥皂',
+      '清洁剂',
+      '洗衣液',
+      '垃圾袋',
+      '洗洁精',
     ])) {
       return 'household';
     }
@@ -2190,6 +2337,12 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       'dog',
       'pet',
       'kibble',
+      '猫',
+      '狗',
+      '宠物',
+      '猫粮',
+      '狗粮',
+      '宠粮',
     ])) {
       return 'pet';
     }

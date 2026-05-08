@@ -287,7 +287,6 @@ class _MainScaffoldState extends State<MainScaffold> {
       ),
 
       floatingActionButton: Padding(
-        // NOTE: legacy comment cleaned.
         padding: const EdgeInsets.only(bottom: 46),
         child: ValueListenableBuilder<double>(
           valueListenable: _fabOpacity,

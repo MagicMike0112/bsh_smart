@@ -263,6 +263,7 @@ class _InventoryPageState extends State<InventoryPage>
   double _refreshPullDistance = 0;
   double _refreshVisualProgress = 0;
   bool _refreshVisualArmed = false;
+  bool _isRefreshing = false;
   AnimationController? _fxController;
   String? _fxItemId;
   _MoveEffect? _fxType;
@@ -377,9 +378,12 @@ class _InventoryPageState extends State<InventoryPage>
   }
 
   Future<void> _onRefreshWithFeedback() async {
+    if (!mounted) return;
+    setState(() => _isRefreshing = true);
     await widget.repo.refreshAll();
     if (!mounted) return;
     setState(() {
+      _isRefreshing = false;
       _refreshVisualProgress = 0;
       _refreshVisualArmed = false;
     });
@@ -436,7 +440,6 @@ class _InventoryPageState extends State<InventoryPage>
     final isSharedMode = widget.repo.isSharedUsage;
     final currentUserName = widget.repo.currentUserName;
 
-    // NOTE: legacy comment cleaned.
     Set<String> allUsers = {};
     if (isSharedMode) {
       allUsers = {'All'};
@@ -459,11 +462,9 @@ class _InventoryPageState extends State<InventoryPage>
         return a.compareTo(b);
       });
 
-    // NOTE: legacy comment cleaned.
     final searchLower = _searchQuery.toLowerCase();
     var resolvedUser = _selectedUser;
 
-    // NOTE: legacy comment cleaned.
     if (!isSharedMode && resolvedUser != 'All') {
       if (resolvedUser == 'Family' || resolvedUser == 'Shared') {
         resolvedUser = currentUserName;
@@ -473,16 +474,12 @@ class _InventoryPageState extends State<InventoryPage>
       }
     }
 
-    // NOTE: legacy comment cleaned.
     final filteredList = allItems.where((item) {
-      // NOTE: legacy comment cleaned.
       if (searchLower.isNotEmpty && !item.name.toLowerCase().contains(searchLower)) {
         return false;
       }
 
-      // NOTE: legacy comment cleaned.
       if (!isSharedMode) {
-        // NOTE: legacy comment cleaned.
         if (item.ownerName == 'Family') return false;
 
         if (resolvedUser != 'All') {
@@ -493,15 +490,11 @@ class _InventoryPageState extends State<InventoryPage>
       return true;
     }).toList();
 
-    // NOTE: legacy comment cleaned.
     if (resolvedUser != _selectedUser && _selectedUser != 'All' && _selectedUser != 'Family' && _selectedUser != 'Me') {
-      // NOTE: legacy comment cleaned.
     }
 
-    // NOTE: legacy comment cleaned.
     filteredList.sort((a, b) => a.daysToExpiry.compareTo(b.daysToExpiry));
 
-    // NOTE: legacy comment cleaned.
     final fridgeItems = <FoodItem>[];
     final freezerItems = <FoodItem>[];
     final pantryItems = <FoodItem>[];
@@ -773,9 +766,11 @@ class _InventoryPageState extends State<InventoryPage>
           PullToRefreshCue(
             progress: _refreshVisualProgress,
             armed: _refreshVisualArmed,
+            refreshing: _isRefreshing,
             color: refreshAccent,
             hintText: l10n?.pullToRefreshHint ?? 'Pull to refresh',
             releaseText: l10n?.pullToRefreshRelease ?? 'Release to refresh',
+            refreshingText: 'Refreshing...',
           ),
         ],
         ),
@@ -1851,7 +1846,6 @@ class _InventoryPageState extends State<InventoryPage>
                     icon: Icons.delete_sweep_rounded,
                     title: AppLocalizations.of(context)?.inventoryWastedThrownAway ?? 'Wasted / Thrown away',
                     subtitle: AppLocalizations.of(context)?.inventoryTrackWasteImproveHabits ?? 'Track waste to improve habits',
-                    iconColor: Colors.deepOrange, // NOTE: legacy comment cleaned.
                     onTap: () async {
                       Navigator.pop(ctx);
                       final oldItem = item;
@@ -2765,7 +2759,6 @@ class _AddUserButton extends StatelessWidget {
   }
 }
 
-// NOTE: legacy comment cleaned.
 class SheetTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -2795,7 +2788,6 @@ class SheetTile extends StatelessWidget {
           color: danger ? Colors.red.withValues(alpha: 0.1) : colors.onSurface.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
         ),
-        // NOTE: legacy comment cleaned.
         child: Icon(
             icon,
             color: iconColor ?? (danger ? Colors.red : colors.onSurface.withValues(alpha: 0.7)),

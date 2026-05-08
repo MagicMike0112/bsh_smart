@@ -30,7 +30,6 @@ const String _kExpirySoonPayloadPrefix = 'expiry_soon_3d:';
 /// Action ID for the snooze button
 const String _idSnooze = 'snooze_action';
 
-// NOTE: legacy comment cleaned.
 @pragma('vm:entry-point')
 void notificationTapBackground(NotificationResponse notificationResponse) async {
   if (notificationResponse.actionId == _idSnooze) {
@@ -159,7 +158,6 @@ class NotificationService {
     return true;
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> scheduleSnooze({
     required int minutes,
     required String message,
@@ -192,7 +190,6 @@ class NotificationService {
     debugPrint('Snooze scheduled for: $scheduledDate');
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> scheduleLunchDinnerNotifications({
     TimeOfDay? lunchTime,
     TimeOfDay? dinnerTime,
@@ -515,8 +512,9 @@ class NotificationService {
 
     final lunchTime = parseTime(prefs.getString(kLunchTimePrefKey));
     final dinnerTime = parseTime(prefs.getString(kDinnerTimePrefKey));
+    final hasExpiringSoon = _hasExpiringSoonItems(activeItems);
 
-    if (mealEnabled) {
+    if (mealEnabled && hasExpiringSoon) {
       await scheduleLunchDinnerNotifications(
         lunchTime: lunchTime,
         dinnerTime: dinnerTime,
@@ -531,6 +529,19 @@ class NotificationService {
     } else {
       await cancelThreeDayExpiryReminders();
     }
+  }
+
+  bool _hasExpiringSoonItems(List<FoodItem> items, {int withinDays = 3}) {
+    for (final item in items) {
+      if (item.status != FoodStatus.good || item.predictedExpiry == null) {
+        continue;
+      }
+      final days = item.daysToExpiry;
+      if (days >= 0 && days <= withinDays) {
+        return true;
+      }
+    }
+    return false;
   }
 }
 

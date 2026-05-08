@@ -96,27 +96,31 @@ class GuestShoppingRepository extends ChangeNotifier {
     return GuestShoppingList.fromJson(Map<String, dynamic>.from(response));
   }
 
+  /// Loads the guest shopping list and its items.
+  /// Retries up to 3 times on initial load for resilience.
   Future<void> load() async {
     _setLoading(true);
     try {
       Map<String, dynamic>? listResp;
       for (int attempt = 0; attempt < 3; attempt++) {
-        listResp = lookupById
-            ? await _readClient
-                .from('guest_shopping_lists')
-                .select()
-                .eq('id', shareToken)
-                .maybeSingle()
-            : await _readClient
-                .from('guest_shopping_lists')
-                .select()
-                .eq('share_token', shareToken)
-                .maybeSingle();
-        if (listResp != null) break;
-        if (attempt == 0) {
-          await Future.delayed(const Duration(milliseconds: 400));
-        } else if (attempt == 1) {
-          await Future.delayed(const Duration(milliseconds: 800));
+        try {
+          listResp = lookupById
+              ? await _readClient
+                  .from('guest_shopping_lists')
+                  .select()
+                  .eq('id', shareToken)
+                  .maybeSingle()
+              : await _readClient
+                  .from('guest_shopping_lists')
+                  .select()
+                  .eq('share_token', shareToken)
+                  .maybeSingle();
+          if (listResp != null) break;
+        } catch (e) {
+          debugPrint('Guest list load attempt ${attempt + 1} failed: $e');
+        }
+        if (attempt < 2) {
+          await Future.delayed(Duration(milliseconds: 400 * (attempt + 1)));
         }
       }
       if (listResp == null) {

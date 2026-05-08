@@ -4,7 +4,7 @@ import '../utils/app_haptics.dart';
 import 'package:flutter/services.dart';
 import '../repositories/inventory_repository.dart';
 import '../l10n/app_localizations.dart';
-import 'today_page.dart'; // NOTE: legacy comment cleaned.
+import '../widgets/animations.dart';
 
 class FamilyPage extends StatefulWidget {
   final InventoryRepository repo;
@@ -24,7 +24,6 @@ class _FamilyPageState extends State<FamilyPage> {
     _loadMembers();
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> _loadMembers() async {
     if (!mounted) return;
     setState(() => _loading = true);
@@ -51,7 +50,6 @@ class _FamilyPageState extends State<FamilyPage> {
         );
       }
     } finally {
-      // NOTE: legacy comment cleaned.
       if (mounted) {
         setState(() => _loading = false);
       }
@@ -63,7 +61,6 @@ class _FamilyPageState extends State<FamilyPage> {
     setState(() => _loading = true);
     
     try {
-      // NOTE: legacy comment cleaned.
       final code = await widget.repo.createInviteCode().timeout(
         const Duration(seconds: 5),
         onTimeout: () {
@@ -99,7 +96,6 @@ class _FamilyPageState extends State<FamilyPage> {
         );
       }
     } finally {
-      // NOTE: legacy comment cleaned.
       if (mounted) {
         setState(() => _loading = false);
       }
@@ -189,7 +185,6 @@ class _FamilyPageState extends State<FamilyPage> {
                 backgroundColor: Color(0xFF005F87),
               )
             );
-            // NOTE: legacy comment cleaned.
             _loadMembers();
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -216,7 +211,6 @@ class _FamilyPageState extends State<FamilyPage> {
     }
   }
 
-  // NOTE: legacy comment cleaned.
   Future<void> _handleLeaveFamily() async {
     final l10n = AppLocalizations.of(context);
     final confirm = await showDialog<bool>(
@@ -247,7 +241,6 @@ class _FamilyPageState extends State<FamilyPage> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(l10n?.familyLeftSuccess ?? 'Left family. Switched to private mode.'))
             );
-            _loadMembers(); // NOTE: legacy comment cleaned.
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -468,7 +461,6 @@ class _FamilyPageState extends State<FamilyPage> {
                     ),
                     const SizedBox(height: 32),
 
-                    // NOTE: legacy comment cleaned.
                     FadeInSlide(
                       index: 3,
                       child: _buildModeSelection(),
@@ -593,7 +585,6 @@ class _FamilyPageState extends State<FamilyPage> {
                             ),
                           ),
                           
-                          // NOTE: legacy comment cleaned.
                           const SizedBox(height: 40),
                           TextButton.icon(
                             onPressed: _handleLeaveFamily,
@@ -815,7 +806,6 @@ class _FamilyPageState extends State<FamilyPage> {
     );
   }
 
-  // NOTE: legacy comment cleaned.
   Widget _buildModeSelection() {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);

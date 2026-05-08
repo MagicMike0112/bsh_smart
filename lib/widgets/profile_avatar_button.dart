@@ -27,7 +27,6 @@ class ProfileAvatarButton extends StatelessWidget {
     );
   }
 
-  // NOTE: legacy comment cleaned.
   Color _getUserColor(String name) {
     if (name.isEmpty) return Colors.grey;
     final colors = [
@@ -51,8 +50,6 @@ class ProfileAvatarButton extends StatelessWidget {
         final isLoggedIn = session != null;
 
         String initial = 'U';
-        // NOTE: legacy comment cleaned.
-        // NOTE: legacy comment cleaned.
         String displayNameForColor = 'User'; 
 
         if (isLoggedIn) {
@@ -61,11 +58,8 @@ class ProfileAvatarButton extends StatelessWidget {
             initial = email[0].toUpperCase();
             displayNameForColor = email;
           }
-          // NOTE: legacy comment cleaned.
-          // NOTE: legacy comment cleaned.
         }
 
-        // NOTE: legacy comment cleaned.
         if (!isLoggedIn) {
           return Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -97,18 +91,15 @@ class ProfileAvatarButton extends StatelessWidget {
           );
         }
 
-        // NOTE: legacy comment cleaned.
         return Padding(
           padding: const EdgeInsets.only(right: 12),
           child: GestureDetector(
             onTap: () {
-              AppHaptics.selection(); // NOTE: legacy comment cleaned.
               _openAccountPage(context, isLoggedIn: true);
             },
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // NOTE: legacy comment cleaned.
                 Container(
                   width: 36,
                   height: 36,
@@ -136,8 +127,6 @@ class ProfileAvatarButton extends StatelessWidget {
                   ),
                 ),
                 
-                // NOTE: legacy comment cleaned.
-                // NOTE: legacy comment cleaned.
                 Positioned(
                   right: -2,
                   bottom: -2,
@@ -145,7 +134,6 @@ class ProfileAvatarButton extends StatelessWidget {
                     width: 14,
                     height: 14,
                     decoration: BoxDecoration(
-                      color: _getUserColor(displayNameForColor), // NOTE: legacy comment cleaned.
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2),
                     ),

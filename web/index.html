@@ -37,6 +37,14 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!--
+    Environment variables are handled via --dart-define-from-file=.env
+    at build time. See .env.example for available variables.
+
+    Example build commands:
+      flutter run -d chrome --dart-define-from-file=.env
+      flutter build web --dart-define-from-file=.env
+  -->
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

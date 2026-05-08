@@ -59,7 +59,6 @@ class _IngredientAvatar extends StatelessWidget {
 }
 
 class _RecipeDetailPageState extends State<RecipeDetailPage> {
-  static const String _backendBase = 'https://project-study-bsh.vercel.app';
   bool _hcActionLoading = false;
   bool _archiving = false;
   bool _isSaved = false;
@@ -113,7 +112,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   }
 
   Future<String> _findOvenHaId(String token) async {
-    final r = await http.get(Uri.parse('$_backendBase/api/hc?action=appliances'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'});
+    final r = await http.get(Uri.parse('$kBackendApiUrl/api/hc?action=appliances'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'});
     if (r.statusCode != 200) throw Exception('Fetch appliances failed: ${r.statusCode} ${r.body}');
     final obj = jsonDecode(r.body) as Map<String, dynamic>;
     final list = (obj['homeappliances'] as List? ?? []).map((e) => (e as Map).cast<String, dynamic>()).toList();
@@ -151,7 +150,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         return;
       }
       final r = await http.post(
-        Uri.parse('$_backendBase/api/hc?action=preheat'),
+        Uri.parse('$kBackendApiUrl/api/hc?action=preheat'),
         headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
         body: jsonEncode({
           'haId': haId,
@@ -204,7 +203,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         return;
       }
       final r = await http.post(
-        Uri.parse('$_backendBase/api/hc?action=stopOven'),
+        Uri.parse('$kBackendApiUrl/api/hc?action=stopOven'),
         headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
         body: jsonEncode({'haId': haId}),
       );
@@ -228,7 +227,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
 
   Future<bool> _isOvenBusy(String token, String haId) async {
     final r = await http.get(
-      Uri.parse('$_backendBase/api/hc?action=ovenStatus&haId=$haId'),
+      Uri.parse('$kBackendApiUrl/api/hc?action=ovenStatus&haId=$haId'),
       headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
     );
     if (r.statusCode != 200) return false;
@@ -241,7 +240,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
 
   Future<String?> _fetchOvenTemperature(String token, String haId) async {
     final r = await http.get(
-      Uri.parse('$_backendBase/api/hc?action=ovenStatusList&haId=$haId'),
+      Uri.parse('$kBackendApiUrl/api/hc?action=ovenStatusList&haId=$haId'),
       headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
     );
     if (r.statusCode != 200) return null;
@@ -270,40 +269,32 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   }
 
   Future<void> _handleFinishCooking() async {
-    // NOTE: legacy comment cleaned.
-    // NOTE: legacy comment cleaned.
     final usageMap = await showModalBottomSheet<Map<String, double>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _IngredientUsageSheet(items: widget.usedItems),
     );
+    if (usageMap == null || !mounted) return;
 
-    if (usageMap == null) return; // NOTE: legacy comment cleaned.
 
-    // NOTE: legacy comment cleaned.
-    // NOTE: legacy comment cleaned.
-    if (!mounted) return;
     final prepResult = await showModalBottomSheet<_MealPrepResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _MealPrepDialog(totalServings: widget.initialServings),
     );
+    if (prepResult == null || !mounted) return;
 
-    if (prepResult == null) return; // NOTE: legacy comment cleaned.
 
-    // NOTE: legacy comment cleaned.
     
     for (final item in widget.usedItems) {
       final usedQty = usageMap[item.id] ?? 0.0;
       
       if (usedQty <= 0.01) continue;
 
-      // NOTE: legacy comment cleaned.
       await widget.repo.recordImpactForAction(item, 'eat', overrideQty: usedQty);
 
-      // NOTE: legacy comment cleaned.
       final remaining = item.quantity - usedQty;
 
       if (remaining <= 0.01) {
@@ -314,7 +305,6 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
       }
     }
 
-    // NOTE: legacy comment cleaned.
     if (prepResult.savedServings > 0) {
       final now = DateTime.now();
       final daysToAdd = prepResult.location == StorageLocation.freezer ? 30 : 3;

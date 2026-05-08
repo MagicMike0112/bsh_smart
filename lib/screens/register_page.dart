@@ -13,7 +13,6 @@ class RegisterPage extends StatefulWidget {
 class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
 
-  // NOTE: legacy comment cleaned.
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _pwdCtrl = TextEditingController();
@@ -56,7 +55,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
   Future<void> _register() async {
     final l10n = AppLocalizations.of(context);
-    // NOTE: legacy comment cleaned.
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) return;
@@ -77,11 +75,9 @@ class _RegisterPageState extends State<RegisterPage> {
       final email = _emailCtrl.text.trim();
       final pwd = _pwdCtrl.text;
 
-      // NOTE: legacy comment cleaned.
       await _supabase.auth.signUp(
         email: email,
         password: pwd,
-        // NOTE: legacy comment cleaned.
         emailRedirectTo: 'https://bshpwa.vercel.app', 
         data: {
           'display_name': name,
@@ -101,7 +97,6 @@ class _RegisterPageState extends State<RegisterPage> {
         ),
       );
 
-      Navigator.pop(context, true); // NOTE: legacy comment cleaned.
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -131,7 +126,6 @@ class _RegisterPageState extends State<RegisterPage> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      // NOTE: legacy comment cleaned.
       resizeToAvoidBottomInset: true,
       body: Container(
         decoration: BoxDecoration(
@@ -148,7 +142,6 @@ class _RegisterPageState extends State<RegisterPage> {
         child: SafeArea(
           child: Stack(
             children: [
-              // NOTE: legacy comment cleaned.
               Positioned(
                 left: -80,
                 top: -60,
@@ -166,7 +159,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
 
-              // NOTE: legacy comment cleaned.
               Positioned(
                 top: 0,
                 left: 0,
@@ -180,7 +172,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
 
-              // NOTE: legacy comment cleaned.
               Center(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
@@ -205,230 +196,221 @@ class _RegisterPageState extends State<RegisterPage> {
                         padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
                         child: Form(
                           key: _formKey,
-                          child: AutofillGroup( // NOTE: legacy comment cleaned.
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // Header
-                                Text(
-                                  l10n?.registerCreateAccountTitle ?? 'Create Account',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.5,
-                                    color: scheme.onSurface,
-                                  ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                l10n?.registerCreateAccountTitle ?? 'Create Account',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -0.5,
+                                  color: scheme.onSurface,
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  l10n?.registerCreateAccountSubtitle ?? 'Join us to manage your food smarter.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 14,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                l10n?.registerCreateAccountSubtitle ?? 'Join us to manage your food smarter.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: scheme.onSurface.withValues(alpha: 0.6),
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              _TechField(
+                                label: l10n?.registerNameLabel ?? 'Name',
+                                hint: l10n?.registerNameHint ?? 'How should we call you?',
+                                icon: Icons.person_outline_rounded,
+                                controller: _nameCtrl,
+                                keyboardType: TextInputType.name,
+                                enabled: !_loading,
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) {
+                                    return l10n?.registerEnterName ?? 'Please enter your name';
+                                  }
+                                  if (v.trim().length < 2) {
+                                    return l10n?.registerNameTooShort ?? 'Name is too short';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              _TechField(
+                                label: l10n?.registerEmailLabel ?? 'Email',
+                                hint: 'name@example.com',
+                                icon: Icons.mail_outline_rounded,
+                                controller: _emailCtrl,
+                                keyboardType: TextInputType.emailAddress,
+                                autofillHints: const [AutofillHints.email],
+                                textInputAction: TextInputAction.next,
+                                enabled: !_loading,
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) {
+                                    return l10n?.authPleaseEnterEmail ?? 'Please enter your email';
+                                  }
+                                  if (!v.contains('@')) {
+                                    return l10n?.authEmailInvalid ?? 'Email looks invalid';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              _TechField(
+                                label: l10n?.registerPasswordLabel ?? 'Password',
+                                hint: l10n?.registerPasswordHint ?? 'Min 6 chars',
+                                icon: Icons.lock_outline_rounded,
+                                controller: _pwdCtrl,
+                                enabled: !_loading,
+                                obscureText: _obscure1,
+                                autofillHints: const [AutofillHints.newPassword],
+                                textInputAction: TextInputAction.next,
+                                suffix: IconButton(
+                                  icon: Icon(
+                                    _obscure1 ? Icons.visibility_off : Icons.visibility,
                                     color: scheme.onSurface.withValues(alpha: 0.6),
-                                    height: 1.4,
+                                    size: 20,
                                   ),
+                                  onPressed: () => setState(() => _obscure1 = !_obscure1),
                                 ),
-                                const SizedBox(height: 24),
-
-                                // NOTE: legacy comment cleaned.
-                                _TechField(
-                                  label: l10n?.registerNameLabel ?? 'Name',
-                                  hint: l10n?.registerNameHint ?? 'How should we call you?',
-                                  icon: Icons.person_outline_rounded,
-                                  controller: _nameCtrl,
-                                  keyboardType: TextInputType.name,
-                                  autofillHints: const [AutofillHints.name], // NOTE: legacy comment cleaned.
-                                  textInputAction: TextInputAction.next,     // NOTE: legacy comment cleaned.
-                                  enabled: !_loading,
-                                  validator: (v) {
-                                    if (v == null || v.trim().isEmpty) return l10n?.registerEnterName ?? 'Please enter your name';
-                                    if (v.trim().length < 2) return l10n?.registerNameTooShort ?? 'Name is too short';
-                                    return null;
-                                  },
+                                validator: (v) => (v == null || v.length < 6)
+                                    ? (l10n?.authAtLeast6Chars ?? 'At least 6 characters')
+                                    : null,
+                              ),
+                              const SizedBox(height: 12),
+                              _TechField(
+                                label: l10n?.registerRepeatPasswordLabel ?? 'Repeat Password',
+                                hint: l10n?.registerRepeatPasswordHint ?? 'Confirm password',
+                                icon: Icons.lock_reset_rounded,
+                                controller: _pwd2Ctrl,
+                                enabled: !_loading,
+                                obscureText: _obscure2,
+                                autofillHints: const [AutofillHints.newPassword],
+                                suffix: IconButton(
+                                  icon: Icon(
+                                    _obscure2 ? Icons.visibility_off : Icons.visibility,
+                                    color: scheme.onSurface.withValues(alpha: 0.6),
+                                    size: 20,
+                                  ),
+                                  onPressed: () => setState(() => _obscure2 = !_obscure2),
                                 ),
-                                const SizedBox(height: 12),
-
-                                // NOTE: legacy comment cleaned.
-                                _TechField(
-                                  label: l10n?.registerEmailLabel ?? 'Email',
-                                  hint: 'name@example.com',
-                                  icon: Icons.mail_outline_rounded,
-                                  controller: _emailCtrl,
-                                  keyboardType: TextInputType.emailAddress,
-                                  autofillHints: const [AutofillHints.email],
-                                  textInputAction: TextInputAction.next,
-                                  enabled: !_loading,
-                                  validator: (v) {
-                                    if (v == null || v.trim().isEmpty) return l10n?.authPleaseEnterEmail ?? 'Please enter your email';
-                                    if (!v.contains('@')) return l10n?.authEmailInvalid ?? 'Email looks invalid';
-                                    return null;
-                                  },
-                                ),
-                                const SizedBox(height: 12),
-
-                                // NOTE: legacy comment cleaned.
-                                _TechField(
-                                  label: l10n?.registerPasswordLabel ?? 'Password',
-                                  hint: l10n?.registerPasswordHint ?? 'Min 6 chars',
-                                  icon: Icons.lock_outline_rounded,
-                                  controller: _pwdCtrl,
-                                  enabled: !_loading,
-                                  obscureText: _obscure1,
-                                  autofillHints: const [AutofillHints.newPassword],
-                                  textInputAction: TextInputAction.next,
-                                  suffix: IconButton(
-                                    icon: Icon(
-                                      _obscure1 ? Icons.visibility_off : Icons.visibility,
-                                      color: scheme.onSurface.withValues(alpha: 0.6),
-                                      size: 20,
+                                validator: (v) => v != _pwdCtrl.text
+                                    ? (l10n?.registerPasswordsDoNotMatchInline ?? 'Passwords do not match')
+                                    : null,
+                              ),
+                              const SizedBox(height: 20),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Divider(
+                                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
                                     ),
-                                    onPressed: () => setState(() => _obscure1 = !_obscure1),
                                   ),
-                                  validator: (v) => (v == null || v.length < 6)
-                                      ? (l10n?.authAtLeast6Chars ?? 'At least 6 characters')
-                                      : null,
-                                ),
-                                const SizedBox(height: 12),
-
-                                // NOTE: legacy comment cleaned.
-                                _TechField(
-                                  label: l10n?.registerRepeatPasswordLabel ?? 'Repeat Password',
-                                  hint: l10n?.registerRepeatPasswordHint ?? 'Confirm password',
-                                  icon: Icons.lock_reset_rounded,
-                                  controller: _pwd2Ctrl,
-                                  enabled: !_loading,
-                                  obscureText: _obscure2,
-                                  autofillHints: const [AutofillHints.newPassword],
-                                  textInputAction: TextInputAction.done, // NOTE: legacy comment cleaned.
-                                  suffix: IconButton(
-                                    icon: Icon(
-                                      _obscure2 ? Icons.visibility_off : Icons.visibility,
-                                      color: scheme.onSurface.withValues(alpha: 0.6),
-                                      size: 20,
-                                    ),
-                                    onPressed: () => setState(() => _obscure2 = !_obscure2),
-                                  ),
-                                  validator: (v) =>
-                                      (v != _pwdCtrl.text) ? (l10n?.registerPasswordsDoNotMatchInline ?? 'Passwords do not match') : null,
-                                ),
-                                const SizedBox(height: 20),
-
-                                // Divider
-                                Row(
-                                  children: [
-                                    Expanded(child: Divider(color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1))),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                                      child: Text(
-                                        l10n?.registerProfileDetailsTitle ?? 'PROFILE DETAILS',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: scheme.onSurface.withValues(alpha: 0.5),
-                                          letterSpacing: 0.5,
-                                        ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    child: Text(
+                                      l10n?.registerProfileDetailsTitle ?? 'PROFILE DETAILS',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: scheme.onSurface.withValues(alpha: 0.5),
+                                        letterSpacing: 0.5,
                                       ),
                                     ),
-                                    Expanded(child: Divider(color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1))),
-                                  ],
-                                ),
-                                const SizedBox(height: 20),
-
-                                // Gender Dropdown
-                                _TechDropdown(
-                                  label: l10n?.registerGenderLabel ?? 'Gender',
-                                  icon: Icons.wc_rounded,
-                                  value: _gender,
-                                  items: _genders,
-                                  enabled: !_loading,
-                                  onChanged: (v) => setState(() => _gender = v),
-                                  validator: (v) => v == null ? (l10n?.registerRequired ?? 'Required') : null,
-                                ),
-                                const SizedBox(height: 12),
-
-                                // Age Group Dropdown
-                                _TechDropdown(
-                                  label: l10n?.registerAgeGroupLabel ?? 'Age Group',
-                                  icon: Icons.cake_rounded,
-                                  value: _ageGroup,
-                                  items: _ageGroups,
-                                  enabled: !_loading,
-                                  onChanged: (v) => setState(() => _ageGroup = v),
-                                  validator: (v) => v == null ? (l10n?.registerRequired ?? 'Required') : null,
-                                ),
-                                const SizedBox(height: 12),
-
-                                // NOTE: legacy comment cleaned.
-                                _TechField(
-                                  label: l10n?.registerCountryLabel ?? 'Country',
-                                  hint: l10n?.registerCountryHint ?? 'e.g. Germany',
-                                  icon: Icons.public_rounded,
-                                  controller: _countryCtrl,
-                                  textInputAction: TextInputAction.done,
-                                  enabled: !_loading,
-                                  // NOTE: legacy comment cleaned.
-                                  onFieldSubmitted: (_) => _register(), // NOTE: legacy comment cleaned.
-                                  validator: (v) => (v == null || v.trim().isEmpty)
-                                      ? (l10n?.registerPleaseEnterCountry ?? 'Please tell us your country')
-                                      : null,
-                                ),
-                                const SizedBox(height: 32),
-
-                                // Sign Up Button
-                                SizedBox(
-                                  height: 50,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(16),
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          scheme.primary,
-                                          scheme.primary.withValues(alpha: 0.8),
-                                        ],
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: scheme.primary.withValues(alpha: 0.25),
-                                          blurRadius: 16,
-                                          offset: const Offset(0, 8),
-                                        ),
+                                  ),
+                                  Expanded(
+                                    child: Divider(
+                                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 20),
+                              _TechDropdown(
+                                label: l10n?.registerGenderLabel ?? 'Gender',
+                                icon: Icons.wc_rounded,
+                                value: _gender,
+                                items: _genders,
+                                enabled: !_loading,
+                                onChanged: (v) => setState(() => _gender = v),
+                                validator: (v) => v == null ? (l10n?.registerRequired ?? 'Required') : null,
+                              ),
+                              const SizedBox(height: 12),
+                              _TechDropdown(
+                                label: l10n?.registerAgeGroupLabel ?? 'Age Group',
+                                icon: Icons.cake_rounded,
+                                value: _ageGroup,
+                                items: _ageGroups,
+                                enabled: !_loading,
+                                onChanged: (v) => setState(() => _ageGroup = v),
+                                validator: (v) => v == null ? (l10n?.registerRequired ?? 'Required') : null,
+                              ),
+                              const SizedBox(height: 12),
+                              _TechField(
+                                label: l10n?.registerCountryLabel ?? 'Country',
+                                hint: l10n?.registerCountryHint ?? 'e.g. Germany',
+                                icon: Icons.public_rounded,
+                                controller: _countryCtrl,
+                                textInputAction: TextInputAction.done,
+                                enabled: !_loading,
+                                validator: (v) => (v == null || v.trim().isEmpty)
+                                    ? (l10n?.registerPleaseEnterCountry ?? 'Please tell us your country')
+                                    : null,
+                              ),
+                              const SizedBox(height: 32),
+                              SizedBox(
+                                height: 50,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        scheme.primary,
+                                        scheme.primary.withValues(alpha: 0.8),
                                       ],
                                     ),
-                                    child: ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.transparent,
-                                        shadowColor: Colors.transparent,
-                                        foregroundColor: Colors.white,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(16),
-                                        ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: scheme.primary.withValues(alpha: 0.25),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 8),
                                       ),
-                                      onPressed: _loading ? null : _register,
-                                      child: _loading
-                                          ? const SizedBox(
-                                              height: 20,
-                                              width: 20,
-                                              child: CircularProgressIndicator(
-                                                color: Colors.white,
-                                                strokeWidth: 2,
-                                              ),
-                                            )
-                                          : Text(
-                                              l10n?.registerCreateAccountTitle ?? 'Create Account',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 16,
-                                                letterSpacing: 0.5,
-                                              ),
-                                            ),
+                                    ],
+                                  ),
+                                  child: ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      shadowColor: Colors.transparent,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
                                     ),
+                                    onPressed: _loading ? null : _register,
+                                    child: _loading
+                                        ? const SizedBox(
+                                            height: 20,
+                                            width: 20,
+                                            child: CircularProgressIndicator(
+                                              color: Colors.white,
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : Text(
+                                            l10n?.registerCreateAccountTitle ?? 'Create Account',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 16,
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -445,7 +427,6 @@ class _RegisterPageState extends State<RegisterPage> {
 }
 
 // --------------------------------------------------------
-// NOTE: legacy comment cleaned.
 // --------------------------------------------------------
 
 class _TechField extends StatelessWidget {
@@ -458,7 +439,6 @@ class _TechField extends StatelessWidget {
   final bool obscureText;
   final String? Function(String?)? validator;
   final Widget? suffix;
-  // NOTE: legacy comment cleaned.
   final Iterable<String>? autofillHints;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onFieldSubmitted;
@@ -490,7 +470,6 @@ class _TechField extends StatelessWidget {
       enabled: enabled,
       obscureText: obscureText,
       validator: validator,
-      // NOTE: legacy comment cleaned.
       autofillHints: autofillHints,
       textInputAction: textInputAction,
       onFieldSubmitted: onFieldSubmitted,

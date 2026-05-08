@@ -53,7 +53,6 @@ class _CookingCalendarPageState extends State<CookingCalendarPage> {
   void _onWeekChanged(DateTime newStart) {
     setState(() {
       _weekStart = newStart;
-      // NOTE: legacy comment cleaned.
       final now = DateTime.now();
       if (now.isAfter(_weekStart) && now.isBefore(_weekStart.add(const Duration(days: 7)))) {
         _selectedDate = now;
@@ -72,7 +71,6 @@ class _CookingCalendarPageState extends State<CookingCalendarPage> {
     final selectedItemIds = {...?existing?.itemIds};
     String? selectedRecipe = existing?.recipeName;
 
-    // NOTE: legacy comment cleaned.
     String inventoryQuery = '';
     final inventoryItems = widget.repo.getActiveItems();
 
@@ -83,7 +81,6 @@ class _CookingCalendarPageState extends State<CookingCalendarPage> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            // NOTE: legacy comment cleaned.
             final primary = Theme.of(context).colorScheme.primary;
             final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
             return Padding(
@@ -156,9 +153,6 @@ class _CookingCalendarPageState extends State<CookingCalendarPage> {
                             avatar: const Icon(Icons.bookmark_border, size: 16),
                             label: Text(l10n?.cookingBrowseAll ?? 'Browse All'),
                             onPressed: () {
-                               // NOTE: legacy comment cleaned.
-                               // NOTE: legacy comment cleaned.
-                               // NOTE: legacy comment cleaned.
                                Navigator.push(
                                   context,
                                   MaterialPageRoute(builder: (_) => RecipeArchivePage(repo: widget.repo)),
@@ -259,13 +253,11 @@ class _CookingCalendarPageState extends State<CookingCalendarPage> {
 
     if (missingItems.isNotEmpty) {
       for (final name in missingItems) {
-        // NOTE: legacy comment cleaned.
         await widget.repo.saveShoppingItem(
           ShoppingItem(
             id: const Uuid().v4(),
             name: name,
             category: 'general',
-            isChecked: false, // NOTE: legacy comment cleaned.
           ),
         );
       }
@@ -539,7 +531,6 @@ Color _expiryDotColor(FoodItem item) {
   return const Color(0xFF43A047);
 }
 
-// NOTE: legacy comment cleaned.
 
 class _HorizontalWeekCalendar extends StatelessWidget {
   final DateTime weekStart;

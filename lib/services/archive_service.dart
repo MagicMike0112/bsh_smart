@@ -91,6 +91,10 @@ class ArchivedRecipe {
   }
 }
 
+/// Manages the local recipe archive using SharedPreferences.
+///
+/// Provides CRUD operations for saving and retrieving user-bookmarked recipes.
+/// All data is stored locally on device.
 class ArchiveService {
   ArchiveService._();
   static final ArchiveService instance = ArchiveService._();
@@ -144,7 +148,6 @@ class ArchiveService {
     final p = await _prefs();
     final list = await getAll();
 
-    // NOTE: legacy comment cleaned.
     final filtered = list.where((x) => x.recipeId != recipe.recipeId).toList();
     filtered.insert(0, recipe);
 

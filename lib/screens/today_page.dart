@@ -10,7 +10,6 @@ import '../utils/food_icon_mapping.dart';
 import '../utils/reveal_route.dart';
 import '../utils/showcase_utils.dart';
 import '../l10n/app_localizations.dart';
-import 'package:smart_food_home/screens/cooking_calendar_page.dart';
 import './select_ingredients_page.dart';
 
 class TodayPageWrapper extends StatefulWidget {
@@ -180,13 +179,6 @@ class TodayPage extends StatefulWidget {
     await Navigator.push(
       context,
       topRightRevealRoute(RecipeArchivePage(repo: repo)),
-    );
-  }
-
-  Future<void> _openCookingCalendar(BuildContext context) async {
-    await Navigator.push(
-      context,
-      topRightRevealRoute(CookingCalendarPage(repo: repo)),
     );
   }
 
@@ -383,113 +375,6 @@ class TodayPage extends StatefulWidget {
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCalendarHero(BuildContext context, {Color? cardShadow}) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final buttonGray = const Color(0xFF9AA3B2);
-    final l10n = AppLocalizations.of(context);
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 108),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? const [Color(0xFF062C26), Color(0xFF0F1F2A)]
-              : const [Color(0xFFF3FBF7), Color(0xFFEAF2FA)],
-        ),
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE3ECEF)),
-        boxShadow: [
-          BoxShadow(
-            color: (cardShadow ?? Colors.black).withValues(alpha: isDark ? 0.20 : 0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -12,
-            top: -12,
-            child: Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFDDEDF3),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            left: -16,
-            bottom: -16,
-            child: Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFE7F4EE),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 30, 22, 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE3F2ED),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    Icons.calendar_month_rounded,
-                    color: isDark ? buttonGray : Colors.teal,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n?.todayPlanWeekTitle ?? 'Plan Your Week!',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        l10n?.todayPlanWeekSubtitle ?? 'Tap to plan meals.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: colors.onSurface.withValues(alpha: 0.6),
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.arrow_forward_ios_rounded, color: colors.onSurface.withValues(alpha: 0.5), size: 16),
               ],
             ),
           ),
@@ -954,17 +839,7 @@ class _TodayPageState extends State<TodayPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    FadeInSlide(
-                      index: 2,
-                      child: BouncingButton(
-                        onTap: () => widget._openCookingCalendar(context),
-                        child: widget._buildCalendarHero(
-                          context,
-                          cardShadow: fixedCardShadow,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 4),
                     FadeInSlide(
                       index: 3,
                       child: widget._wrapShowcase(

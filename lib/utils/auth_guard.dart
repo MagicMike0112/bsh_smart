@@ -4,36 +4,27 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../screens/login_page.dart';
 
-// NOTE: legacy comment cleaned.
-// NOTE: legacy comment cleaned.
-// NOTE: legacy comment cleaned.
 Future<bool> requireLogin(BuildContext context) async {
   final supabase = Supabase.instance.client;
   final user = supabase.auth.currentUser;
 
   if (user != null) {
-    // NOTE: legacy comment cleaned.
     return true;
   }
 
-  // NOTE: legacy comment cleaned.
   final goLogin = await showDialog<bool>(
     context: context,
     builder: (ctx) {
-      // NOTE: legacy comment cleaned.
       const primaryColor = Color(0xFF005F87);
 
       return AlertDialog(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24), // NOTE: legacy comment cleaned.
         ),
         backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white, // NOTE: legacy comment cleaned.
         titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
         contentPadding: const EdgeInsets.symmetric(horizontal: 24),
         actionsPadding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
         
-        // NOTE: legacy comment cleaned.
         title: Row(
           children: [
             Container(
@@ -62,7 +53,6 @@ Future<bool> requireLogin(BuildContext context) async {
           ],
         ),
         
-        // NOTE: legacy comment cleaned.
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,7 +74,6 @@ Future<bool> requireLogin(BuildContext context) async {
           ],
         ),
         
-        // NOTE: legacy comment cleaned.
         actions: [
           Row(
             children: [
@@ -127,7 +116,6 @@ Future<bool> requireLogin(BuildContext context) async {
     return false;
   }
 
-  // NOTE: legacy comment cleaned.
   if (!context.mounted) return false;
   final loggedIn = await Navigator.push<bool>(
     context,
@@ -139,7 +127,6 @@ Future<bool> requireLogin(BuildContext context) async {
   return loggedIn == true;
 }
 
-// NOTE: legacy comment cleaned.
 class _BenefitRow extends StatelessWidget {
   final IconData icon;
   final String text;

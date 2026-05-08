@@ -10,7 +10,6 @@ import 'package:showcaseview/showcaseview.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'dart:math' as math;
 
-// NOTE: legacy comment cleaned.
 
 import '../repositories/inventory_repository.dart';
 import '../utils/app_typography.dart';
@@ -19,7 +18,6 @@ import '../utils/showcase_utils.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/profile_avatar_button.dart';
 import 'leaderboard_page.dart';
-import 'weekly_report_page.dart';
 
 enum ImpactRange { week, month, year }
 enum ImpactMascot { cat, dog, hamster, guineaPig }
@@ -69,7 +67,6 @@ class ImpactPageWrapper extends StatefulWidget {
 }
 
 class _ImpactPageWrapperState extends State<ImpactPageWrapper> {
-  final GlobalKey _weeklyKey = GlobalKey();
   final GlobalKey _rangeKey = GlobalKey();
   final GlobalKey _heroKey = GlobalKey();
   bool _didShow = false;
@@ -82,7 +79,7 @@ class _ImpactPageWrapperState extends State<ImpactPageWrapper> {
       isPageVisibleNow: () => mounted && widget.isActive,
       isDataReadyNow: () => !widget.repo.isLoading,
       seenPrefKey: 'hasShownIntro_impact_v1',
-      keys: [_weeklyKey, _rangeKey, _heroKey],
+      keys: [_rangeKey, _heroKey],
     );
   }
 
@@ -95,7 +92,6 @@ class _ImpactPageWrapperState extends State<ImpactPageWrapper> {
         }
         return ImpactPage(
           repo: widget.repo,
-          weeklyKey: _weeklyKey,
           rangeKey: _rangeKey,
           heroKey: _heroKey,
         );
@@ -106,13 +102,11 @@ class _ImpactPageWrapperState extends State<ImpactPageWrapper> {
 
 class ImpactPage extends StatefulWidget {
   final InventoryRepository repo;
-  final GlobalKey? weeklyKey;
   final GlobalKey? rangeKey;
   final GlobalKey? heroKey;
   const ImpactPage({
     super.key,
     required this.repo,
-    this.weeklyKey,
     this.rangeKey,
     this.heroKey,
   });
@@ -129,7 +123,6 @@ class _ImpactPageState extends State<ImpactPage> {
   static const String _mascotPrefKey = 'impact_mascot';
   static const String _mascotNamePrefKey = 'impact_mascot_name';
 
-  // NOTE: legacy comment cleaned.
   int _streak = 0;
   double _moneyTotal = 0.0;
   double _co2Total = 0.0;
@@ -246,9 +239,7 @@ class _ImpactPageState extends State<ImpactPage> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      // NOTE: legacy comment cleaned.
       clipBehavior: Clip.hardEdge,
-      // NOTE: legacy comment cleaned.
       backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -285,7 +276,6 @@ class _ImpactPageState extends State<ImpactPage> {
               child: SingleChildScrollView(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              // NOTE: legacy comment cleaned.
               child: StatefulBuilder(
                 builder: (ctx, setSheetState) {
                   return TweenAnimationBuilder<double>(
@@ -319,7 +309,6 @@ class _ImpactPageState extends State<ImpactPage> {
                         children: ImpactMascot.values.map((m) {
                           final isSelected = selected == m;
                           return InkWell(
-                            // NOTE: legacy comment cleaned.
                             onTap: () => setSheetState(() => selected = m),
                             borderRadius: BorderRadius.circular(16),
                             child: AnimatedContainer(
@@ -383,26 +372,19 @@ class _ImpactPageState extends State<ImpactPage> {
                         width: double.infinity,
                         height: 48,
                         child: FilledButton(
-                          // NOTE: legacy comment cleaned.
-                          // NOTE: legacy comment cleaned.
                           onPressed: isSaving 
                               ? null 
                               : () async {
-                                  // NOTE: legacy comment cleaned.
                                   setSheetState(() => isSaving = true);
 
                                   try {
-                                    // NOTE: legacy comment cleaned.
                                     FocusManager.instance.primaryFocus?.unfocus();
 
-                                    // NOTE: legacy comment cleaned.
                                     await Future.delayed(const Duration(milliseconds: 300));
 
-                                    // NOTE: legacy comment cleaned.
                                     if (!ctx.mounted) return;
 
                                     
-                                    // NOTE: legacy comment cleaned.
                                     if (Navigator.of(ctx).canPop()) {
                                       Navigator.of(ctx).pop(
                                         _MascotSelection(
@@ -412,7 +394,6 @@ class _ImpactPageState extends State<ImpactPage> {
                                     }
                                   } catch (e) {
                                     debugPrint("Error closing sheet: $e");
-                                    // NOTE: legacy comment cleaned.
                                     if (ctx.mounted) {
                                        setSheetState(() => isSaving = false);
                                     }
@@ -424,7 +405,6 @@ class _ImpactPageState extends State<ImpactPage> {
                                 borderRadius: BorderRadius.circular(14)),
                           ),
                           child: isSaving 
-                              // NOTE: legacy comment cleaned.
                               ? const SizedBox(
                                   width: 20, 
                                   height: 20, 
@@ -446,12 +426,9 @@ class _ImpactPageState extends State<ImpactPage> {
       },
     );
 
-    // NOTE: legacy comment cleaned.
 
-    // NOTE: legacy comment cleaned.
     if (!mounted || result == null) return;
 
-    // NOTE: legacy comment cleaned.
     setState(() {
       _mascot = result.mascot;
     });
@@ -590,12 +567,10 @@ class _ImpactPageState extends State<ImpactPage> {
   String _shortDate(BuildContext context, DateTime d) =>
       MaterialLocalizations.of(context).formatShortDate(d);
 
-  // NOTE: legacy comment cleaned.
   String _inferCategory(String? cat, String? name) {
     final c = (cat ?? '').toLowerCase();
     final n = (name ?? '').toLowerCase();
 
-    // NOTE: legacy comment cleaned.
     if (c.contains('veg') || c.contains('salad')) return 'Veggies';
     if (c.contains('fruit') || c.contains('berry')) return 'Fruits';
     if (c.contains('meat') || c.contains('beef') || c.contains('pork') || c.contains('chicken') || c.contains('fish')) return 'Protein';
@@ -604,7 +579,6 @@ class _ImpactPageState extends State<ImpactPage> {
     if (c.contains('snack') || c.contains('chip') || c.contains('chocolate')) return 'Snacks';
     if (c.contains('drink') || c.contains('beverage') || c.contains('juice') || c.contains('coffee') || c.contains('tea')) return 'Drinks';
 
-    // NOTE: legacy comment cleaned.
     if (n.contains('onion') || n.contains('carrot') || n.contains('potato') || n.contains('tomato') || n.contains('spinach') || n.contains('lettuce') || n.contains('cucumber') || n.contains('pepper') || n.contains('broccoli')) return 'Veggies';
     if (n.contains('banana') || n.contains('apple') || n.contains('orange') || n.contains('grape') || n.contains('berry') || n.contains('lemon')) return 'Fruits';
     if (n.contains('egg') || n.contains('tofu') || n.contains('bean') || n.contains('sausage') || n.contains('ham')) return 'Protein';
@@ -612,17 +586,14 @@ class _ImpactPageState extends State<ImpactPage> {
     if (n.contains('milk') || n.contains('butter') || n.contains('cream')) return 'Dairy';
     if (n.contains('water') || n.contains('coke') || n.contains('soda') || n.contains('beer') || n.contains('wine')) return 'Drinks';
 
-    // NOTE: legacy comment cleaned.
     if (c == 'manual' || c.isEmpty) return 'General';
     return c;
   }
 
-  // NOTE: legacy comment cleaned.
   void _calculateImpactData() {
     final start = _rangeStart();
     final allEvents = widget.repo.impactEvents;
 
-    // NOTE: legacy comment cleaned.
     final relevantEvents = <ImpactEvent>[];
     final petEvents = <ImpactEvent>[];
     final categoryMap = <String, double>{};
@@ -634,7 +605,6 @@ class _ImpactPageState extends State<ImpactPage> {
     double totalQtySum = 0;
     int petItemCount = 0;
 
-    // NOTE: legacy comment cleaned.
     for (final e in allEvents) {
       if (!e.date.isBefore(start)) {
         relevantEvents.add(e);
@@ -643,39 +613,32 @@ class _ImpactPageState extends State<ImpactPage> {
         co2Sum += e.co2Saved;
         totalQtySum += e.quantity;
 
-        // NOTE: legacy comment cleaned.
         if (e.type == ImpactType.eaten) {
           final cat = _inferCategory(e.itemCategory, e.itemName);
           categoryMap[cat] = (categoryMap[cat] ?? 0) + e.moneySaved;
         }
 
-        // NOTE: legacy comment cleaned.
         if (e.type == ImpactType.fedToPet) {
           petQtySum += e.quantity;
           petItemCount += 1;
           petEvents.add(e);
         }
 
-        // NOTE: legacy comment cleaned.
         final d = DateTime(e.date.year, e.date.month, e.date.day);
         dailyMoney[d] = (dailyMoney[d] ?? 0) + e.moneySaved;
       }
     }
 
-    // NOTE: legacy comment cleaned.
     relevantEvents.sort((a, b) => b.date.compareTo(a.date));
     final recent = relevantEvents.take(5).toList();
     petEvents.sort((a, b) => b.date.compareTo(a.date));
 
-    // NOTE: legacy comment cleaned.
     final sortedCategories = categoryMap.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final topCats = sortedCategories.take(3).toList();
 
-    // NOTE: legacy comment cleaned.
     final share = totalQtySum == 0 ? 0.0 : (petQtySum / totalQtySum).clamp(0.0, 1.0);
 
-    // NOTE: legacy comment cleaned.
     final allDates = dailyMoney.keys.toList()..sort();
     final spots = <FlSpot>[];
     final labels = <int, String>{};
@@ -733,7 +696,6 @@ class _ImpactPageState extends State<ImpactPage> {
 
     return Scaffold(
       backgroundColor: isDark ? _ImpactStyle.bgDark : _ImpactStyle.bgLight,
-      // NOTE: legacy comment cleaned.
       resizeToAvoidBottomInset: false, 
       body: CustomScrollView(
         slivers: [
@@ -847,24 +809,6 @@ class _ImpactPageState extends State<ImpactPage> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FadeInSlide(
-                    index: 3,
-                    child: _wrapShowcase(
-                      key: widget.weeklyKey,
-                      title: l10n?.impactWeeklyReportTitle ?? 'Weekly Report',
-                      description: l10n?.impactWeeklyReportDescription ??
-                          'Open your AI weekly summary and insights.',
-                      child: _WeeklyReportCard(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => WeeklyReportPage(repo: widget.repo),
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -1234,73 +1178,6 @@ class _GamifiedStatCard extends StatelessWidget {
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.onSurface.withValues(alpha: 0.5)),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _WeeklyReportCard extends StatelessWidget {
-  final VoidCallback onTap;
-  const _WeeklyReportCard({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _ImpactStyle.surface(context),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.6)),
-          boxShadow: _ImpactStyle.softShadow(Theme.of(context).brightness == Brightness.dark),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.6)),
-              ),
-              child: Icon(Icons.bar_chart_rounded, color: _ImpactStyle.secondary),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n?.impactWeeklyReportTitle ?? 'Weekly Report',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n?.impactWeeklyReviewSubtitle ?? 'Review your progress from last week',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: _ImpactStyle.secondary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.arrow_forward, color: _ImpactStyle.secondary, size: 18),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1809,75 +1686,6 @@ class _UserAvatarBadge extends StatelessWidget {
   }
 }
 
-class _WeeklyReportBanner extends StatelessWidget {
-  final VoidCallback onTap;
-  const _WeeklyReportBanner({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: _ImpactStyle.surface(context),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.6)),
-          boxShadow: _ImpactStyle.softShadow(isDark),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _ImpactStyle.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Icon(Icons.auto_awesome, color: _ImpactStyle.primary, size: 24),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n?.impactWeeklyReportTitle ?? 'Weekly Report',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  Text(
-                    l10n?.impactTapForDietInsights ?? 'Tap to view your diet insights',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: colors.onSurface.withValues(alpha: 0.6)),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: _ImpactStyle.primary,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(Icons.arrow_forward, size: 16, color: Colors.white),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _ImpactHeroCard extends StatelessWidget {
   final double moneySaved;

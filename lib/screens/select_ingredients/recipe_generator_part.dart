@@ -25,7 +25,6 @@ class RecipeGeneratorSheet extends StatefulWidget {
 }
 
 class _RecipeGeneratorSheetState extends State<RecipeGeneratorSheet> {
-  static const String _backendBase = 'https://project-study-bsh.vercel.app';
   int _state = 0;
   List<RecipeSuggestion> _recipes = [];
 
@@ -36,7 +35,7 @@ class _RecipeGeneratorSheetState extends State<RecipeGeneratorSheet> {
       final ingredients = widget.items
           .map((i) => '${i.name} (${i.quantity} ${i.unit})')
           .toList();
-      final uri = Uri.parse('$_backendBase/api/recipe');
+      final uri = Uri.parse('$kBackendApiUrl/api/recipe');
 
       final body = <String, dynamic>{
         'ingredients': ingredients,

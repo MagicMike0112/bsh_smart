@@ -85,7 +85,16 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   Future<void> _scheduleMealRemindersIfEnabled() async {
     final l10n = AppLocalizations.of(context);
     final service = NotificationService();
+    final repo = context.read<InventoryRepository>();
     if (!_notifyMealReminders) {
+      await service.cancelExpiringNotifications();
+      return;
+    }
+
+    final hasExpiringSoon = repo
+        .getExpiringItems(3)
+        .any((i) => i.predictedExpiry != null && i.daysToExpiry >= 0);
+    if (!hasExpiringSoon) {
       await service.cancelExpiringNotifications();
       return;
     }
