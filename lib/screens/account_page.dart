@@ -1,7 +1,10 @@
 // lib/screens/account_page.dart
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import '../utils/app_haptics.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,6 +15,7 @@ import 'notification_settings_page.dart';
 import 'login_page.dart';
 import '../utils/bsh_toast.dart';
 import '../utils/locale_controller.dart';
+import '../utils/supabase_config.dart';
 import '../utils/theme_controller.dart';
 
 class AccountPage extends StatefulWidget {
@@ -35,11 +39,212 @@ class _AccountPageState extends State<AccountPage> {
   static const Color _primaryColor = Color(0xFF004A77);
 
   bool _studentMode = false;
+  bool _apiKeyLoading = false;
 
   @override
   void initState() {
     super.initState();
     _initStudentMode();
+  }
+
+  Future<String?> _currentAccessToken() async {
+    var token = Supabase.instance.client.auth.currentSession?.accessToken;
+    if (token != null && token.isNotEmpty) return token;
+    await Supabase.instance.client.auth.refreshSession();
+    token = Supabase.instance.client.auth.currentSession?.accessToken;
+    return (token != null && token.isNotEmpty) ? token : null;
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchApiKeys() async {
+    final token = await _currentAccessToken();
+    if (token == null) throw Exception('Please login first');
+    final uri = Uri.parse('$kBackendApiUrl/api/api-keys');
+    final resp = await http.get(uri, headers: {'Authorization': 'Bearer $token'});
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw Exception('Load API keys failed: ${resp.statusCode}');
+    }
+    final decoded = resp.body.isEmpty
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(jsonDecode(resp.body) as Map);
+    final list = (decoded['keys'] as List?) ?? const [];
+    return list.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+  }
+
+  Future<String> _createApiKey() async {
+    final token = await _currentAccessToken();
+    if (token == null) throw Exception('Please login first');
+    final uri = Uri.parse('$kBackendApiUrl/api/api-keys');
+    final resp = await http.post(
+      uri,
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    );
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw Exception('Create API key failed: ${resp.statusCode}');
+    }
+    final decoded = Map<String, dynamic>.from(jsonDecode(resp.body) as Map);
+    final apiKey = decoded['apiKey']?.toString();
+    if (apiKey == null || apiKey.isEmpty) {
+      throw Exception('API key missing in response');
+    }
+    return apiKey;
+  }
+
+  Future<void> _revokeApiKey(String id) async {
+    final token = await _currentAccessToken();
+    if (token == null) throw Exception('Please login first');
+    final uri = Uri.parse('$kBackendApiUrl/api/api-keys?id=$id');
+    final resp = await http.delete(uri, headers: {'Authorization': 'Bearer $token'});
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw Exception('Revoke API key failed: ${resp.statusCode}');
+    }
+  }
+
+  Future<void> _openApiKeysManager() async {
+    if (_apiKeyLoading) return;
+    setState(() => _apiKeyLoading = true);
+    try {
+      final keys = await _fetchApiKeys();
+      if (!mounted) return;
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (ctx) {
+          final localKeys = List<Map<String, dynamic>>.from(keys);
+          return StatefulBuilder(
+            builder: (ctx, setModalState) {
+              Future<void> refresh() async {
+                final latest = await _fetchApiKeys();
+                setModalState(() {
+                  localKeys
+                    ..clear()
+                    ..addAll(latest);
+                });
+              }
+
+              return SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.vpn_key_rounded),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'API Keys',
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              try {
+                                final key = await _createApiKey();
+                                if (!ctx.mounted) return;
+                                await Clipboard.setData(ClipboardData(text: key));
+                                if (!ctx.mounted) return;
+                                BSHToast.show(
+                                  ctx,
+                                  title: 'New API key copied',
+                                  type: BSHToastType.success,
+                                );
+                                await refresh();
+                              } catch (e) {
+                                if (!ctx.mounted) return;
+                                if (!ctx.mounted) return;
+                                BSHToast.show(
+                                  ctx,
+                                  title: 'Create API key failed',
+                                  description: e.toString(),
+                                  type: BSHToastType.error,
+                                );
+                              }
+                            },
+                            child: const Text('Generate'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (localKeys.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20),
+                          child: Text('No API keys yet'),
+                        )
+                      else
+                        Flexible(
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemBuilder: (_, i) {
+                              final k = localKeys[i];
+                              final prefix = k['key_prefix']?.toString() ?? 'key';
+                              final revokedAt = k['revoked_at'];
+                              final active = revokedAt == null;
+                              return ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(prefix, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                subtitle: Text(active ? 'Active' : 'Revoked'),
+                                trailing: active
+                                    ? TextButton(
+                                        onPressed: () async {
+                                          final id = k['id']?.toString();
+                                          if (id == null || id.isEmpty) return;
+                                          try {
+                                            await _revokeApiKey(id);
+                                            if (!ctx.mounted) return;
+                                            if (!ctx.mounted) return;
+                                            BSHToast.show(
+                                              ctx,
+                                              title: 'API key revoked',
+                                              type: BSHToastType.success,
+                                            );
+                                            await refresh();
+                                          } catch (e) {
+                                            if (!ctx.mounted) return;
+                                            if (!ctx.mounted) return;
+                                            BSHToast.show(
+                                              ctx,
+                                              title: 'Revoke failed',
+                                              description: e.toString(),
+                                              type: BSHToastType.error,
+                                            );
+                                          }
+                                        },
+                                        child: const Text('Revoke'),
+                                      )
+                                    : null,
+                              );
+                            },
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemCount: localKeys.length,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        BSHToast.show(
+          context,
+          title: 'API key error',
+          description: e.toString(),
+          type: BSHToastType.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _apiKeyLoading = false);
+    }
   }
 
   void _initStudentMode() {
@@ -332,6 +537,23 @@ class _AccountPageState extends State<AccountPage> {
                   
                   const _Divider(),
                   
+                  _SettingsTile(
+                    icon: Icons.vpn_key_rounded,
+                    iconColor: Colors.deepPurple,
+                    title: 'API Keys',
+                    subtitle: 'Create/Copy/Revoke keys for Claw bot',
+                    trailing: _apiKeyLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
+                    onTap: _openApiKeysManager,
+                  ),
+
+                  const _Divider(),
+
                   _SettingsTile(
                     icon: Icons.card_giftcard_rounded,
                     iconColor: Colors.purple,

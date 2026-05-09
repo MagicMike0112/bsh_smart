@@ -949,53 +949,16 @@ class _ShoppingListPageState extends State<ShoppingListPage>
     required Color iconColor,
     required String tooltip,
   }) {
-    final isDelete = icon == CupertinoIcons.trash;
-    final baseTint = isDelete
-        ? const Color(0xFFFF3B30)
-        : const Color(0xFFFF9F0A);
     return Semantics(
       button: true,
       label: tooltip,
       child: Tooltip(
         message: tooltip,
         child: Center(
-          child: Container(
+          child: SizedBox(
             width: 42,
             height: 42,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white,
-                  Color.alphaBlend(
-                    baseTint.withValues(alpha: 0.06),
-                    Colors.white,
-                  ),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: Color.alphaBlend(
-                  baseTint.withValues(alpha: 0.18),
-                  const Color(0xFFE6E7EB),
-                ),
-                width: 0.9,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, 6),
-                ),
-                BoxShadow(
-                  color: baseTint.withValues(alpha: 0.1),
-                  blurRadius: 8,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
-            child: Icon(icon, color: iconColor, size: 21, weight: 700),
+            child: Icon(icon, color: iconColor, size: 22, weight: 700),
           ),
         ),
       ),
@@ -1390,7 +1353,7 @@ class _ShoppingListPageState extends State<ShoppingListPage>
                 backgroundColor: Colors.transparent,
                 autoClose: true,
                 child: _buildIosActionIcon(
-                  icon: CupertinoIcons.trash,
+                  icon: CupertinoIcons.trash_fill,
                   iconColor: const Color(0xFFFF3B30),
                   tooltip: _localizedDeleteActionLabel(),
                 ),

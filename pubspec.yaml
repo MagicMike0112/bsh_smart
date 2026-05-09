@@ -65,6 +65,8 @@ flutter:
     - assets/food_icons/
     - assets/home_connect/
     - assets/pets/
+    - assets/ml/shopping_category_v2.tflite
+    - assets/ml/shopping_vocab_v2.json
     - assets/ml/shopping_category.tflite
     - assets/ml/shopping_vocab.json
 
