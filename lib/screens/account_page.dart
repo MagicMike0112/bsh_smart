@@ -59,7 +59,8 @@ class _AccountPageState extends State<AccountPage> {
     final token = await _currentAccessToken();
     if (token == null) throw Exception('Please login first');
     final uri = Uri.parse('$kBackendApiUrl/api/api-keys');
-    final resp = await http.get(uri, headers: {'Authorization': 'Bearer $token'});
+    final resp =
+        await http.get(uri, headers: {'Authorization': 'Bearer $token'});
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
       throw Exception('Load API keys failed: ${resp.statusCode}');
     }
@@ -97,7 +98,8 @@ class _AccountPageState extends State<AccountPage> {
     final token = await _currentAccessToken();
     if (token == null) throw Exception('Please login first');
     final uri = Uri.parse('$kBackendApiUrl/api/api-keys?id=$id');
-    final resp = await http.delete(uri, headers: {'Authorization': 'Bearer $token'});
+    final resp =
+        await http.delete(uri, headers: {'Authorization': 'Bearer $token'});
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
       throw Exception('Revoke API key failed: ${resp.statusCode}');
     }
@@ -126,6 +128,64 @@ class _AccountPageState extends State<AccountPage> {
                 });
               }
 
+              Future<void> showCreatedApiKey(String key) async {
+                await showDialog<void>(
+                  context: ctx,
+                  barrierDismissible: false,
+                  builder: (dialogCtx) {
+                    return AlertDialog(
+                      title: const Text('Copy your new API key'),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'This is the only time the full key is shown. After closing, only the prefix will be visible.',
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Theme.of(dialogCtx)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: SelectableText(
+                              key,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      actions: [
+                        TextButton.icon(
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: key));
+                            if (!dialogCtx.mounted) return;
+                            BSHToast.show(
+                              dialogCtx,
+                              title: 'API key copied',
+                              type: BSHToastType.success,
+                            );
+                          },
+                          icon: const Icon(Icons.copy_rounded),
+                          label: const Text('Copy'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.of(dialogCtx).pop(),
+                          child: const Text('Done'),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              }
+
               return SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -139,7 +199,8 @@ class _AccountPageState extends State<AccountPage> {
                           const Expanded(
                             child: Text(
                               'API Keys',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 16),
                             ),
                           ),
                           TextButton(
@@ -147,16 +208,12 @@ class _AccountPageState extends State<AccountPage> {
                               try {
                                 final key = await _createApiKey();
                                 if (!ctx.mounted) return;
-                                await Clipboard.setData(ClipboardData(text: key));
-                                if (!ctx.mounted) return;
-                                BSHToast.show(
-                                  ctx,
-                                  title: 'New API key copied',
-                                  type: BSHToastType.success,
-                                );
+                                await Clipboard.setData(
+                                    ClipboardData(text: key));
                                 await refresh();
-                              } catch (e) {
                                 if (!ctx.mounted) return;
+                                await showCreatedApiKey(key);
+                              } catch (e) {
                                 if (!ctx.mounted) return;
                                 BSHToast.show(
                                   ctx,
@@ -171,6 +228,14 @@ class _AccountPageState extends State<AccountPage> {
                         ],
                       ),
                       const SizedBox(height: 8),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Full keys are shown once when generated. Existing keys only show their prefix for security.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       if (localKeys.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 20),
@@ -182,13 +247,16 @@ class _AccountPageState extends State<AccountPage> {
                             shrinkWrap: true,
                             itemBuilder: (_, i) {
                               final k = localKeys[i];
-                              final prefix = k['key_prefix']?.toString() ?? 'key';
+                              final prefix =
+                                  k['key_prefix']?.toString() ?? 'key';
                               final revokedAt = k['revoked_at'];
                               final active = revokedAt == null;
                               return ListTile(
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
-                                title: Text(prefix, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                title: Text(prefix,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600)),
                                 subtitle: Text(active ? 'Active' : 'Revoked'),
                                 trailing: active
                                     ? TextButton(
@@ -221,7 +289,8 @@ class _AccountPageState extends State<AccountPage> {
                                     : null,
                               );
                             },
-                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
                             itemCount: localKeys.length,
                           ),
                         ),
@@ -270,7 +339,7 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _toggleStudentMode(bool value) async {
     setState(() => _studentMode = value);
     AppHaptics.selection();
-    
+
     try {
       final user = Supabase.instance.client.auth.currentUser;
       if (user != null) {
@@ -318,11 +387,13 @@ class _AccountPageState extends State<AccountPage> {
               const SizedBox(height: 8),
               Text(
                 AppLocalizations.of(ctx)?.themeTitle ?? 'Theme',
-                style: TextStyle(fontWeight: FontWeight.w700, color: colors.onSurface),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700, color: colors.onSurface),
               ),
               const SizedBox(height: 8),
               ListTile(
-                title: Text(AppLocalizations.of(ctx)?.themeFollowSystem ?? 'Follow system'),
+                title: Text(AppLocalizations.of(ctx)?.themeFollowSystem ??
+                    'Follow system'),
                 trailing: themeController.themeMode == ThemeMode.system
                     ? const Icon(Icons.check_rounded)
                     : null,
@@ -367,7 +438,8 @@ class _AccountPageState extends State<AccountPage> {
     return l10n.languageSystem;
   }
 
-  void _showLanguagePicker(LocaleController localeController, AppLocalizations l10n) {
+  void _showLanguagePicker(
+      LocaleController localeController, AppLocalizations l10n) {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
@@ -396,22 +468,30 @@ class _AccountPageState extends State<AccountPage> {
               const SizedBox(height: 8),
               ListTile(
                 title: Text(l10n.languageSystem),
-                trailing: currentCode == null ? const Icon(Icons.check_rounded) : null,
+                trailing: currentCode == null
+                    ? const Icon(Icons.check_rounded)
+                    : null,
                 onTap: () => select(null),
               ),
               ListTile(
                 title: Text(l10n.languageEnglish),
-                trailing: currentCode == 'en' ? const Icon(Icons.check_rounded) : null,
+                trailing: currentCode == 'en'
+                    ? const Icon(Icons.check_rounded)
+                    : null,
                 onTap: () => select('en'),
               ),
               ListTile(
                 title: Text(l10n.languageChinese),
-                trailing: currentCode == 'zh' ? const Icon(Icons.check_rounded) : null,
+                trailing: currentCode == 'zh'
+                    ? const Icon(Icons.check_rounded)
+                    : null,
                 onTap: () => select('zh'),
               ),
               ListTile(
                 title: Text(l10n.languageGerman),
-                trailing: currentCode == 'de' ? const Icon(Icons.check_rounded) : null,
+                trailing: currentCode == 'de'
+                    ? const Icon(Icons.check_rounded)
+                    : null,
                 onTap: () => select('de'),
               ),
               const SizedBox(height: 12),
@@ -433,187 +513,181 @@ class _AccountPageState extends State<AccountPage> {
     const sectionTitleSize = 12.0;
 
     return StreamBuilder<AuthState>(
-      stream: Supabase.instance.client.auth.onAuthStateChange,
-      builder: (context, snapshot) {
-        final session = Supabase.instance.client.auth.currentSession;
-        final bool loggedIn = session != null;
-        final String email = session?.user.email ?? '';
-        final String name = session?.user.userMetadata?['full_name'] ?? 'User';
-        final themeController = context.watch<ThemeController>();
-        final localeController = context.watch<LocaleController>();
-        final l10n = AppLocalizations.of(context);
-        if (l10n == null) {
-          return const SizedBox.shrink();
-        }
+        stream: Supabase.instance.client.auth.onAuthStateChange,
+        builder: (context, snapshot) {
+          final session = Supabase.instance.client.auth.currentSession;
+          final bool loggedIn = session != null;
+          final String email = session?.user.email ?? '';
+          final String name =
+              session?.user.userMetadata?['full_name'] ?? 'User';
+          final themeController = context.watch<ThemeController>();
+          final localeController = context.watch<LocaleController>();
+          final l10n = AppLocalizations.of(context);
+          if (l10n == null) {
+            return const SizedBox.shrink();
+          }
 
-        return Scaffold(
-          backgroundColor: bgColor,
-          appBar: AppBar(
-            title: Text(
-              l10n.accountTitle,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: colors.onSurface,
-                fontSize: 20,
-              ),
-            ),
+          return Scaffold(
             backgroundColor: bgColor,
-            elevation: 0,
-            centerTitle: false,
-          ),
-          body: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            children: [
-              _buildProfileCard(context, loggedIn, name, email),
-              const SizedBox(height: 32),
-              
-              if (loggedIn) ...[
-                _buildSectionTitle(l10n.accountSectionMyHome, sectionTitleColor, sectionTitleSize),
-                const SizedBox(height: 12),
-                _buildFamilyCard(context),
-                const SizedBox(height: 32),
-              ],
-              
-              _buildSectionTitle(l10n.accountSectionPreferences, sectionTitleColor, sectionTitleSize),
-              const SizedBox(height: 12),
-              _SettingsContainer(
-                children: [
-                  _SettingsTile(
-                    icon: Icons.notifications_rounded,
-                    iconColor: Colors.orange,
-                    title: l10n.accountNotificationsTitle,
-                    subtitle: l10n.accountNotificationsSubtitle,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const NotificationSettingsPage()),
-                      );
-                    },
-                  ),
-                  const _Divider(),
-
-                  _SettingsTile(
-                    icon: Icons.dark_mode_rounded,
-                    iconColor: Colors.blueGrey,
-                    title: l10n.accountNightModeTitle,
-                    subtitle: _themeLabel(themeController.themeMode),
-                    trailing: Text(
-                      _themeLabel(themeController.themeMode),
-                      style: TextStyle(color: colors.onSurface.withValues(alpha: 0.5), fontSize: 12),
-                    ),
-                    onTap: () => _showThemePicker(themeController),
-                  ),
-
-                  const _Divider(),
-
-                  _SettingsTile(
-                    icon: Icons.language_rounded,
-                    iconColor: Colors.teal,
-                    title: l10n.prefLanguageTitle,
-                    subtitle: l10n.prefLanguageSubtitle,
-                    trailing: Text(
-                      _languageLabel(l10n, localeController.locale),
-                      style: TextStyle(
-                        color: colors.onSurface.withValues(alpha: 0.5),
-                        fontSize: 12,
-                      ),
-                    ),
-                    onTap: () => _showLanguagePicker(localeController, l10n),
-                  ),
-
-                  const _Divider(),
-
-                  _SettingsTile(
-                    icon: Icons.school_rounded,
-                    iconColor: Colors.indigo,
-                    title: l10n.accountStudentModeTitle,
-                    subtitle: l10n.accountStudentModeSubtitle,
-                    trailing: Switch.adaptive(
-                      value: _studentMode,
-                      activeThumbColor: _primaryColor,
-                      onChanged: _toggleStudentMode,
-                    ),
-                    onTap: () => _toggleStudentMode(!_studentMode),
-                  ),
-                  
-                  const _Divider(),
-                  
-                  _SettingsTile(
-                    icon: Icons.vpn_key_rounded,
-                    iconColor: Colors.deepPurple,
-                    title: 'API Keys',
-                    subtitle: 'Create/Copy/Revoke keys for Claw bot',
-                    trailing: _apiKeyLoading
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : null,
-                    onTap: _openApiKeysManager,
-                  ),
-
-                  const _Divider(),
-
-                  _SettingsTile(
-                    icon: Icons.card_giftcard_rounded,
-                    iconColor: Colors.purple,
-                    title: l10n.accountLoyaltyCardsTitle,
-                    subtitle: l10n.accountLoyaltyCardsSubtitle,
-                    onTap: null,
-                  ),
-                ],
-              ),
-              
-              const SizedBox(height: 32),
-              _buildSectionTitle(l10n.accountSectionAbout, sectionTitleColor, sectionTitleSize),
-              const SizedBox(height: 12),
-              _SettingsContainer(
-                children: [
-                  _SettingsTile(
-                    icon: Icons.privacy_tip_rounded,
-                    iconColor: Colors.blueGrey,
-                    title: l10n.accountPrivacyPolicyTitle,
-                    onTap: null,
-                  ),
-                  const _Divider(),
-                  _SettingsTile(
-                    icon: Icons.info_outline_rounded,
-                    iconColor: Colors.blueGrey,
-                    title: l10n.accountVersionTitle,
-                    trailing: Text(
-                      '1.0.0 (Beta)',
-                      style: TextStyle(color: colors.onSurface.withValues(alpha: 0.5), fontSize: 13),
-                    ),
-                    onTap: null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 40),
-              
-              if (loggedIn)
-                Center(
-                  child: TextButton.icon(
-                    onPressed: () {
-                      AppHaptics.success();
-                      widget.onLogout();
-                    },
-                    icon: Icon(Icons.logout_rounded, size: 20, color: colors.onSurface.withValues(alpha: 0.6)),
-                    label: Text(
-                      l10n.accountSignOut, 
-                      style: TextStyle(
-                        color: colors.onSurface.withValues(alpha: 0.6),
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14
-                      )
-                    ),
-                  ),
+            appBar: AppBar(
+              title: Text(
+                l10n.accountTitle,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: colors.onSurface,
+                  fontSize: 20,
                 ),
-              const SizedBox(height: 40),
-            ],
-          ),
-        );
-      }
-    );
+              ),
+              backgroundColor: bgColor,
+              elevation: 0,
+              centerTitle: false,
+            ),
+            body: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              children: [
+                _buildProfileCard(context, loggedIn, name, email),
+                const SizedBox(height: 32),
+                if (loggedIn) ...[
+                  _buildSectionTitle(l10n.accountSectionMyHome,
+                      sectionTitleColor, sectionTitleSize),
+                  const SizedBox(height: 12),
+                  _buildFamilyCard(context),
+                  const SizedBox(height: 32),
+                ],
+                _buildSectionTitle(l10n.accountSectionPreferences,
+                    sectionTitleColor, sectionTitleSize),
+                const SizedBox(height: 12),
+                _SettingsContainer(
+                  children: [
+                    _SettingsTile(
+                      icon: Icons.notifications_rounded,
+                      iconColor: Colors.orange,
+                      title: l10n.accountNotificationsTitle,
+                      subtitle: l10n.accountNotificationsSubtitle,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const NotificationSettingsPage()),
+                        );
+                      },
+                    ),
+                    const _Divider(),
+                    _SettingsTile(
+                      icon: Icons.dark_mode_rounded,
+                      iconColor: Colors.blueGrey,
+                      title: l10n.accountNightModeTitle,
+                      subtitle: _themeLabel(themeController.themeMode),
+                      trailing: Text(
+                        _themeLabel(themeController.themeMode),
+                        style: TextStyle(
+                            color: colors.onSurface.withValues(alpha: 0.5),
+                            fontSize: 12),
+                      ),
+                      onTap: () => _showThemePicker(themeController),
+                    ),
+                    const _Divider(),
+                    _SettingsTile(
+                      icon: Icons.language_rounded,
+                      iconColor: Colors.teal,
+                      title: l10n.prefLanguageTitle,
+                      subtitle: l10n.prefLanguageSubtitle,
+                      trailing: Text(
+                        _languageLabel(l10n, localeController.locale),
+                        style: TextStyle(
+                          color: colors.onSurface.withValues(alpha: 0.5),
+                          fontSize: 12,
+                        ),
+                      ),
+                      onTap: () => _showLanguagePicker(localeController, l10n),
+                    ),
+                    const _Divider(),
+                    _SettingsTile(
+                      icon: Icons.school_rounded,
+                      iconColor: Colors.indigo,
+                      title: l10n.accountStudentModeTitle,
+                      subtitle: l10n.accountStudentModeSubtitle,
+                      trailing: Switch.adaptive(
+                        value: _studentMode,
+                        activeThumbColor: _primaryColor,
+                        onChanged: _toggleStudentMode,
+                      ),
+                      onTap: () => _toggleStudentMode(!_studentMode),
+                    ),
+                    const _Divider(),
+                    _SettingsTile(
+                      icon: Icons.vpn_key_rounded,
+                      iconColor: Colors.deepPurple,
+                      title: 'API Keys',
+                      subtitle: 'Create/Copy/Revoke keys for Claw bot',
+                      trailing: _apiKeyLoading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : null,
+                      onTap: _openApiKeysManager,
+                    ),
+                    const _Divider(),
+                    _SettingsTile(
+                      icon: Icons.card_giftcard_rounded,
+                      iconColor: Colors.purple,
+                      title: l10n.accountLoyaltyCardsTitle,
+                      subtitle: l10n.accountLoyaltyCardsSubtitle,
+                      onTap: null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 32),
+                _buildSectionTitle(l10n.accountSectionAbout, sectionTitleColor,
+                    sectionTitleSize),
+                const SizedBox(height: 12),
+                _SettingsContainer(
+                  children: [
+                    _SettingsTile(
+                      icon: Icons.privacy_tip_rounded,
+                      iconColor: Colors.blueGrey,
+                      title: l10n.accountPrivacyPolicyTitle,
+                      onTap: null,
+                    ),
+                    const _Divider(),
+                    _SettingsTile(
+                      icon: Icons.info_outline_rounded,
+                      iconColor: Colors.blueGrey,
+                      title: l10n.accountVersionTitle,
+                      trailing: Text(
+                        '1.0.0 (Beta)',
+                        style: TextStyle(
+                            color: colors.onSurface.withValues(alpha: 0.5),
+                            fontSize: 13),
+                      ),
+                      onTap: null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 40),
+                if (loggedIn)
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        AppHaptics.success();
+                        widget.onLogout();
+                      },
+                      icon: Icon(Icons.logout_rounded,
+                          size: 20,
+                          color: colors.onSurface.withValues(alpha: 0.6)),
+                      label: Text(l10n.accountSignOut,
+                          style: TextStyle(
+                              color: colors.onSurface.withValues(alpha: 0.6),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14)),
+                    ),
+                  ),
+                const SizedBox(height: 40),
+              ],
+            ),
+          );
+        });
   }
 
   // --- Components ---
@@ -624,16 +698,16 @@ class _AccountPageState extends State<AccountPage> {
       child: Text(
         title.toUpperCase(),
         style: TextStyle(
-          fontSize: size, 
-          fontWeight: FontWeight.w700, 
-          color: color, 
-          letterSpacing: 1.2
-        ),
+            fontSize: size,
+            fontWeight: FontWeight.w700,
+            color: color,
+            letterSpacing: 1.2),
       ),
     );
   }
 
-  Widget _buildProfileCard(BuildContext context, bool loggedIn, String name, String email) {
+  Widget _buildProfileCard(
+      BuildContext context, bool loggedIn, String name, String email) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -655,16 +729,21 @@ class _AccountPageState extends State<AccountPage> {
       child: Row(
         children: [
           Container(
-            width: 60, height: 60,
+            width: 60,
+            height: 60,
             decoration: BoxDecoration(
               color: loggedIn
                   ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFE3F2FD))
-                  : (isDark ? const Color(0xFF2A2F36) : const Color(0xFFF5F5F5)),
+                  : (isDark
+                      ? const Color(0xFF2A2F36)
+                      : const Color(0xFFF5F5F5)),
               shape: BoxShape.circle,
             ),
             child: Icon(
               loggedIn ? Icons.person_rounded : Icons.person_off_rounded,
-              color: loggedIn ? const Color(0xFF1565C0) : colors.onSurface.withValues(alpha: 0.4),
+              color: loggedIn
+                  ? const Color(0xFF1565C0)
+                  : colors.onSurface.withValues(alpha: 0.4),
               size: 30,
             ),
           ),
@@ -673,18 +752,27 @@ class _AccountPageState extends State<AccountPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                  Text(
-                    loggedIn
-                        ? (l10n?.accountHelloUser(name) ?? 'Hello, $name')
-                        : (l10n?.accountGuestTitle ?? 'Guest Account'),
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: colors.onSurface),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    loggedIn ? email : (l10n?.accountSignInHint ?? 'Sign in to sync your data'),
-                    style: TextStyle(fontSize: 13, color: colors.onSurface.withValues(alpha: 0.6)),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                  ),
+                Text(
+                  loggedIn
+                      ? (l10n?.accountHelloUser(name) ?? 'Hello, $name')
+                      : (l10n?.accountGuestTitle ?? 'Guest Account'),
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  loggedIn
+                      ? email
+                      : (l10n?.accountSignInHint ??
+                          'Sign in to sync your data'),
+                  style: TextStyle(
+                      fontSize: 13,
+                      color: colors.onSurface.withValues(alpha: 0.6)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
@@ -692,10 +780,11 @@ class _AccountPageState extends State<AccountPage> {
             FilledButton(
               onPressed: _handleLogin,
               style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), 
-                padding: const EdgeInsets.symmetric(horizontal: 16)
-              ),
-              child: Text(l10n?.accountLogIn ?? 'Log In', style: const TextStyle(fontSize: 14)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  padding: const EdgeInsets.symmetric(horizontal: 16)),
+              child: Text(l10n?.accountLogIn ?? 'Log In',
+                  style: const TextStyle(fontSize: 14)),
             ),
         ],
       ),
@@ -707,7 +796,8 @@ class _AccountPageState extends State<AccountPage> {
     final isDark = theme.brightness == Brightness.dark;
 
     return InkWell(
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FamilyPage(repo: widget.repo))),
+      onTap: () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => FamilyPage(repo: widget.repo))),
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -724,39 +814,41 @@ class _AccountPageState extends State<AccountPage> {
           children: [
             const Icon(Icons.home_rounded, color: _primaryColor, size: 30),
             const SizedBox(width: 16),
-            Expanded(child: Text(widget.repo.currentFamilyName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-            Icon(Icons.chevron_right, color: theme.colorScheme.onSurface.withValues(alpha: 0.4)),
+            Expanded(
+                child: Text(widget.repo.currentFamilyName,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold))),
+            Icon(Icons.chevron_right,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.4)),
           ],
         ),
       ),
     );
   }
-
 }
 
 class _SettingsContainer extends StatelessWidget {
   final List<Widget> children;
   const _SettingsContainer({required this.children});
-  
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     return Container(
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          )
-        ],
-      ),
-      child: Column(children: children)
-    );
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            )
+          ],
+        ),
+        child: Column(children: children));
   }
 }
 
@@ -768,22 +860,32 @@ class _SettingsTile extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
 
-  const _SettingsTile({required this.icon, this.iconColor, required this.title, this.subtitle, this.trailing, this.onTap});
-  
+  const _SettingsTile(
+      {required this.icon,
+      this.iconColor,
+      required this.title,
+      this.subtitle,
+      this.trailing,
+      this.onTap});
+
   @override
   Widget build(BuildContext context) {
     return ListTile(
       leading: Container(
-        padding: const EdgeInsets.all(10), 
-        decoration: BoxDecoration(
-          color: (iconColor ?? Theme.of(context).colorScheme.onSurface).withValues(alpha: 0.1), 
-          borderRadius: BorderRadius.circular(12),
-        ), 
-        child: Icon(icon, color: iconColor, size: 20)
-      ), 
-      title: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), 
-      subtitle: subtitle != null ? Text(subtitle!, style: const TextStyle(fontSize: 12)) : null,
-      trailing: trailing ?? (onTap != null ? const Icon(Icons.chevron_right) : null),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: (iconColor ?? Theme.of(context).colorScheme.onSurface)
+                .withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: iconColor, size: 20)),
+      title: Text(title,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+      subtitle: subtitle != null
+          ? Text(subtitle!, style: const TextStyle(fontSize: 12))
+          : null,
+      trailing:
+          trailing ?? (onTap != null ? const Icon(Icons.chevron_right) : null),
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
     );
@@ -794,13 +896,10 @@ class _Divider extends StatelessWidget {
   const _Divider();
   @override
   Widget build(BuildContext context) {
-    return Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor, indent: 70);
+    return Divider(
+        height: 1,
+        thickness: 1,
+        color: Theme.of(context).dividerColor,
+        indent: 70);
   }
 }
-
-
-
-
-
-
-
