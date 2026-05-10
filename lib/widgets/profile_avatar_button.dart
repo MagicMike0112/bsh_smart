@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 // lib/widgets/profile_avatar_button.dart
 import '../utils/app_haptics.dart';
-import 'package:flutter/services.dart'; // Haptics
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../repositories/inventory_repository.dart';
 import '../screens/account_page.dart';
@@ -27,20 +26,6 @@ class ProfileAvatarButton extends StatelessWidget {
     );
   }
 
-  Color _getUserColor(String name) {
-    if (name.isEmpty) return Colors.grey;
-    final colors = [
-      Colors.blue.shade400,
-      Colors.red.shade400,
-      Colors.green.shade400,
-      Colors.orange.shade400,
-      Colors.purple.shade400,
-      Colors.teal.shade400,
-      Colors.pink.shade400,
-    ];
-    return colors[name.hashCode.abs() % colors.length];
-  }
-
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<AuthState>(
@@ -50,13 +35,10 @@ class ProfileAvatarButton extends StatelessWidget {
         final isLoggedIn = session != null;
 
         String initial = 'U';
-        String displayNameForColor = 'User'; 
-
         if (isLoggedIn) {
           final email = session.user.email;
           if (email != null && email.isNotEmpty) {
             initial = email[0].toUpperCase();
-            displayNameForColor = email;
           }
         }
 

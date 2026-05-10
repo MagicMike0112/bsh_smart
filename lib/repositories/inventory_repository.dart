@@ -748,44 +748,6 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     return chunks;
   }
 
-  /// Fetches the server manifest (id + updated_at) for incremental sync.
-  /// Returns a map of id -> lastUpdated timestamp.
-  Future<Map<String, DateTime?>> _fetchManifest(String table) async {
-    final manifest = await _supabase
-        .from(table)
-        .select('id, updated_at')
-        .eq('family_id', _currentFamilyId!);
-    return {
-      for (var m in (manifest as List))
-        m['id'].toString():
-            DateTime.tryParse(m['updated_at']?.toString() ?? '')
-    };
-  }
-
-  /// Determines which IDs need fetching based on server vs local timestamps.
-  /// [pendingIds] are excluded from server-side checks (local edits take priority).
-  Set<String> _findIdsToFetch(
-    Map<String, DateTime?> serverMap,
-    Map<String, dynamic> localMap,
-    Set<String> pendingIds,
-  ) {
-    final ids = <String>{};
-    for (var entry in serverMap.entries) {
-      final serverTime = entry.value;
-      final localItem = localMap[entry.key];
-      if (localItem == null) {
-        ids.add(entry.key);
-      } else if (!pendingIds.contains(entry.key)) {
-        if (serverTime != null &&
-            (localItem.updatedAt == null ||
-                serverTime.isAfter(localItem.updatedAt!))) {
-          ids.add(entry.key);
-        }
-      }
-    }
-    return ids;
-  }
-
   // >>>>>> SMART SYNC LOGIC ENDS <<<<<<
 
   Future<void> _ensureFamily() async {
@@ -1284,9 +1246,10 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
   /// Adds a new food item to inventory.
   /// On network failure, queues the action for later sync.
   Future<void> addItem(FoodItem item) async {
+    final categorizedItem = await _withInventoryCategory(item);
     final effectiveOwner = currentUserName;
     final optimisticItem =
-        item.copyWith(ownerName: effectiveOwner, updatedAt: DateTime.now());
+        categorizedItem.copyWith(ownerName: effectiveOwner, updatedAt: DateTime.now());
     _items.insert(0, optimisticItem);
     notifyListeners();
     await _saveLocalCache();
@@ -1312,7 +1275,7 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
           .from('inventory_items')
           .insert(payload)
           .timeout(const Duration(seconds: 5));
-      await _checkAutoRefill(item);
+      await _checkAutoRefill(categorizedItem);
       _setError(null); // Clear error on success
     } catch (e) {
       debugPrint('addItem sync error: $e');
@@ -2035,6 +1998,21 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
     await _saveCategoryMemory();
   }
 
+  Future<FoodItem> _withInventoryCategory(FoodItem item) async {
+    if (isExplicitCategory(item.category)) {
+      return item;
+    }
+    final category = await classifyShoppingCategory(
+      item.nameForAi,
+      existingCategory: item.category,
+    );
+    final cleaned = _cleanCategoryKey(category);
+    if (cleaned == null) {
+      return item;
+    }
+    return item.copyWith(category: cleaned);
+  }
+
   Future<String> classifyShoppingCategory(
     String name, {
     String? existingCategory,
@@ -2288,8 +2266,19 @@ class InventoryRepository extends ChangeNotifier with WidgetsBindingObserver {
       '糖',
       '醋',
       '罐头',
+      'spice',
+      'spices',
+      'seasoning',
+      'cumin',
+      'pepper powder',
       '调料',
       '调味料',
+      '调味品',
+      '香料',
+      '孜然',
+      '孜然粉',
+      '辣椒粉',
+      '胡椒粉',
     ])) {
       return 'pantry';
     }

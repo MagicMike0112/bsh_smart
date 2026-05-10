@@ -25,6 +25,7 @@ typedef AppSnackBarFn = void Function(String message, {VoidCallback? onUndo});
 
 enum _Urgency { expired, today, soon, ok, none }
 enum _MoveEffect { freeze, thaw }
+enum _InventoryGroupMode { location, category }
 
 class _Leading {
   final IconData icon;
@@ -146,6 +147,22 @@ class _MoveParticlePainter extends CustomPainter {
   }
 }
 
+class _InventoryCategoryGroup {
+  final String category;
+  final String title;
+  final IconData icon;
+  final Color color;
+  final List<FoodItem> items;
+
+  const _InventoryCategoryGroup({
+    required this.category,
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.items,
+  });
+}
+
 class _InventoryViewData {
   final List<FoodItem> fridgeItems;
   final List<FoodItem> freezerItems;
@@ -250,14 +267,32 @@ class _InventoryPageState extends State<InventoryPage>
     _CategoryOption('household', 'Household', Icons.cleaning_services_rounded, Color(0xFF78909C)),
     _CategoryOption('pet', 'Pet', Icons.pets_rounded, Color(0xFF8D6E63)),
   ];
+  static const List<String> _inventoryCategoryOrder = [
+    'produce',
+    'dairy',
+    'meat',
+    'seafood',
+    'bakery',
+    'frozen',
+    'beverage',
+    'pantry',
+    'snacks',
+    'household',
+    'pet',
+    'general',
+  ];
 
   String _selectedUser = 'All';
+  _InventoryGroupMode _groupMode = _InventoryGroupMode.location;
   _InventoryViewData _viewData = _InventoryViewData.empty();
 
   final Map<StorageLocation, bool> _sectionExpanded = {
     StorageLocation.fridge: true,
     StorageLocation.freezer: true,
     StorageLocation.pantry: true,
+  };
+  final Map<String, bool> _categorySectionExpanded = {
+    for (final key in _inventoryCategoryOrder) key: true,
   };
   bool _didFireRefreshThresholdHaptic = false;
   double _refreshPullDistance = 0;
@@ -366,6 +401,12 @@ class _InventoryPageState extends State<InventoryPage>
       _viewData = _computeViewData();
     });
     _maybeShowGestureHint();
+  }
+
+  void _setGroupMode(_InventoryGroupMode mode) {
+    if (_groupMode == mode) return;
+    AppHaptics.selection();
+    setState(() => _groupMode = mode);
   }
 
   void _maybeShowGestureHint() {
@@ -584,6 +625,12 @@ class _InventoryPageState extends State<InventoryPage>
     final fridgeItems = data.fridgeItems;
     final freezerItems = data.freezerItems;
     final pantryItems = data.pantryItems;
+    final filteredItems = [
+      ...fridgeItems,
+      ...freezerItems,
+      ...pantryItems,
+    ];
+    final categoryGroups = _buildInventoryCategoryGroups(filteredItems);
     final showcaseItemId = _searchQuery.isEmpty
         ? (fridgeItems.isNotEmpty
             ? fridgeItems.first.id
@@ -712,6 +759,11 @@ class _InventoryPageState extends State<InventoryPage>
                       ),
                     ),
 
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: _buildGroupModeSelector(),
+                  ),
+
                 ],
               ),
             ),
@@ -719,44 +771,55 @@ class _InventoryPageState extends State<InventoryPage>
             if (isSearching && !hasSearchResults)
               SliverToBoxAdapter(child: _buildNoSearchResults()),
 
-            if (fridgeItems.isNotEmpty)
-              _buildSliverSection(
-                title: l10n?.foodLocationFridge ?? 'Fridge',
-                icon: Icons.kitchen_rounded,
-                color: const Color(0xFF005F87),
-                items: fridgeItems,
-                location: StorageLocation.fridge,
-                sortedUsers: sortedUsers,
-                isSharedMode: isSharedMode,
-                currentUserName: currentUserName,
-                showcaseItemId: showcaseItemId,
-              ),
+            if (_groupMode == _InventoryGroupMode.location) ...[
+              if (fridgeItems.isNotEmpty)
+                _buildSliverSection(
+                  title: l10n?.foodLocationFridge ?? 'Fridge',
+                  icon: Icons.kitchen_rounded,
+                  color: const Color(0xFF005F87),
+                  items: fridgeItems,
+                  location: StorageLocation.fridge,
+                  sortedUsers: sortedUsers,
+                  isSharedMode: isSharedMode,
+                  currentUserName: currentUserName,
+                  showcaseItemId: showcaseItemId,
+                ),
 
-            if (freezerItems.isNotEmpty)
-              _buildSliverSection(
-                title: l10n?.foodLocationFreezer ?? 'Freezer',
-                icon: Icons.ac_unit_rounded,
-                color: const Color(0xFF3F51B5),
-                items: freezerItems,
-                location: StorageLocation.freezer,
-                sortedUsers: sortedUsers,
-                isSharedMode: isSharedMode,
-                currentUserName: currentUserName,
-                showcaseItemId: showcaseItemId,
-              ),
+              if (freezerItems.isNotEmpty)
+                _buildSliverSection(
+                  title: l10n?.foodLocationFreezer ?? 'Freezer',
+                  icon: Icons.ac_unit_rounded,
+                  color: const Color(0xFF3F51B5),
+                  items: freezerItems,
+                  location: StorageLocation.freezer,
+                  sortedUsers: sortedUsers,
+                  isSharedMode: isSharedMode,
+                  currentUserName: currentUserName,
+                  showcaseItemId: showcaseItemId,
+                ),
 
-            if (pantryItems.isNotEmpty)
-              _buildSliverSection(
-                title: l10n?.foodLocationPantry ?? 'Pantry',
-                icon: Icons.shelves,
-                color: Colors.brown,
-                items: pantryItems,
-                location: StorageLocation.pantry,
-                sortedUsers: sortedUsers,
-                isSharedMode: isSharedMode,
-                currentUserName: currentUserName,
-                showcaseItemId: showcaseItemId,
-              ),
+              if (pantryItems.isNotEmpty)
+                _buildSliverSection(
+                  title: l10n?.foodLocationPantry ?? 'Pantry',
+                  icon: Icons.shelves,
+                  color: Colors.brown,
+                  items: pantryItems,
+                  location: StorageLocation.pantry,
+                  sortedUsers: sortedUsers,
+                  isSharedMode: isSharedMode,
+                  currentUserName: currentUserName,
+                  showcaseItemId: showcaseItemId,
+                ),
+            ] else ...[
+              for (final group in categoryGroups)
+                _buildCategorySliverSection(
+                  group: group,
+                  sortedUsers: sortedUsers,
+                  isSharedMode: isSharedMode,
+                  currentUserName: currentUserName,
+                  showcaseItemId: showcaseItemId,
+                ),
+            ],
 
             const SliverPadding(padding: EdgeInsets.only(bottom: 100)),
           ],
@@ -774,6 +837,226 @@ class _InventoryPageState extends State<InventoryPage>
           ),
         ],
         ),
+    );
+  }
+
+  Widget _buildGroupModeSelector() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    Widget option({
+      required _InventoryGroupMode mode,
+      required IconData icon,
+      required String label,
+    }) {
+      final selected = _groupMode == mode;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _setGroupMode(mode),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+            decoration: BoxDecoration(
+              color: selected
+                  ? colors.primary.withValues(alpha: isDark ? 0.24 : 0.12)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: selected ? colors.primary : colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected ? colors.primary : colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        children: [
+          option(
+            mode: _InventoryGroupMode.location,
+            icon: Icons.shelves,
+            label: 'Storage location',
+          ),
+          option(
+            mode: _InventoryGroupMode.category,
+            icon: Icons.category_rounded,
+            label: 'Item category',
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<_InventoryCategoryGroup> _buildInventoryCategoryGroups(List<FoodItem> items) {
+    final grouped = <String, List<FoodItem>>{};
+    for (final item in items) {
+      final category = _normalizeInventoryCategory(_resolveCategoryKey(item));
+      grouped.putIfAbsent(category, () => <FoodItem>[]).add(item);
+    }
+
+    final result = <_InventoryCategoryGroup>[];
+    for (final category in _inventoryCategoryOrder) {
+      final list = grouped[category];
+      if (list == null || list.isEmpty) continue;
+      final option = _categoryOptionForKey(category);
+      result.add(
+        _InventoryCategoryGroup(
+          category: category,
+          title: option?.label ?? 'Other',
+          icon: option?.icon ?? Icons.category_outlined,
+          color: option?.color ?? Colors.grey,
+          items: list,
+        ),
+      );
+    }
+    return result;
+  }
+
+  String _normalizeInventoryCategory(String? raw) {
+    final value = (raw ?? '').trim().toLowerCase();
+    if (value.isEmpty) return 'general';
+    return _inventoryCategoryOrder.contains(value) ? value : 'general';
+  }
+
+  Widget _buildCategorySliverSection({
+    required _InventoryCategoryGroup group,
+    required List<String> sortedUsers,
+    required bool isSharedMode,
+    required String currentUserName,
+    required String? showcaseItemId,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final isExpanded = _categorySectionExpanded[group.category] ?? true;
+    final indexMap = <String, int>{};
+    for (var i = 0; i < group.items.length; i++) {
+      indexMap[group.items[i].id] = i;
+    }
+
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: InkWell(
+            onTap: () {
+              AppHaptics.selection();
+              setState(() => _categorySectionExpanded[group.category] = !isExpanded);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: group.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(group.icon, size: 20, color: group.color),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    group.title,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE5E7EB),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${group.items.length}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: colors.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  AnimatedRotation(
+                    turns: isExpanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: colors.onSurface.withValues(alpha: 0.45),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (isExpanded)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final item = group.items[index];
+                  return RepaintBoundary(
+                    key: ValueKey(item.id),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _buildDismissibleItem(
+                        context,
+                        item,
+                        sortedUsers,
+                        isSharedMode,
+                        currentUserName,
+                        isShowcaseTarget: item.id == showcaseItemId,
+                      ),
+                    ),
+                  );
+                },
+                childCount: group.items.length,
+                addAutomaticKeepAlives: false,
+                addRepaintBoundaries: false,
+                addSemanticIndexes: false,
+                findChildIndexCallback: (key) {
+                  if (key is ValueKey<String>) return indexMap[key.value];
+                  return null;
+                },
+              ),
+            ),
+          ),
+      ],
     );
   }
 

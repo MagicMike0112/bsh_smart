@@ -441,7 +441,6 @@ class _TechField extends StatelessWidget {
   final Widget? suffix;
   final Iterable<String>? autofillHints;
   final TextInputAction? textInputAction;
-  final ValueChanged<String>? onFieldSubmitted;
 
   const _TechField({
     required this.label,
@@ -455,7 +454,6 @@ class _TechField extends StatelessWidget {
     this.suffix,
     this.autofillHints,
     this.textInputAction,
-    this.onFieldSubmitted,
   });
 
   @override
@@ -472,7 +470,6 @@ class _TechField extends StatelessWidget {
       validator: validator,
       autofillHints: autofillHints,
       textInputAction: textInputAction,
-      onFieldSubmitted: onFieldSubmitted,
       
       style: const TextStyle(fontSize: 15),
       decoration: InputDecoration(
