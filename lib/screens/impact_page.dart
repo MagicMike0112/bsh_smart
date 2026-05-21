@@ -18,6 +18,7 @@ import '../utils/showcase_utils.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/profile_avatar_button.dart';
 import 'leaderboard_page.dart';
+import 'weekly_report_page.dart';
 
 enum ImpactRange { week, month, year }
 enum ImpactMascot { cat, dog, hamster, guineaPig }
@@ -827,6 +828,18 @@ class _ImpactPageState extends State<ImpactPage> {
                   if (_petItemCount > 0) const SizedBox(height: 16),
                   FadeInSlide(
                     index: 5,
+                    child: _WeeklyReportEntryCard(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => WeeklyReportPage(repo: widget.repo),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FadeInSlide(
+                    index: 6,
                     child: _CommunityQuestCard(
                       co2Saved: _co2Total,
                       savedCount: _savedCount,
@@ -839,14 +852,14 @@ class _ImpactPageState extends State<ImpactPage> {
                   const SizedBox(height: 16),
                   if (_recentEvents.isNotEmpty)
                     FadeInSlide(
-                      index: 6,
+                      index: 7,
                       child: _RecentActionsList(
                         events: _recentEvents,
                         resolveName: widget.repo.resolveUserNameById,
                       ),
                     )
                   else if (_isEmpty)
-                    FadeInSlide(index: 6, child: _EmptyStateCard()),
+                    FadeInSlide(index: 7, child: _EmptyStateCard()),
                   const SizedBox(height: 20),
                 ],
               ),
@@ -862,6 +875,97 @@ class _ImpactPageState extends State<ImpactPage> {
 }
 
 // ===================== UI Components =====================
+
+class _WeeklyReportEntryCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _WeeklyReportEntryCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () {
+          AppHaptics.selection();
+          onTap();
+        },
+        child: Ink(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? const [Color(0xFF203548), Color(0xFF152331)]
+                  : const [Color(0xFFEAF4FF), Color(0xFFF7FBFF)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: colors.primary.withValues(alpha: isDark ? 0.22 : 0.16),
+            ),
+            boxShadow: _ImpactStyle.softShadow(isDark),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: isDark ? 0.20 : 0.12),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(
+                  Icons.auto_graph_rounded,
+                  color: colors.primary,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n?.impactWeeklyReportTitle ?? 'Weekly Report',
+                      style: TextStyle(
+                        color: colors.onSurface,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n?.impactWeeklyReportDescription ??
+                          'Open your AI weekly summary and insights.',
+                      style: TextStyle(
+                        color: colors.onSurface.withValues(alpha: 0.64),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colors.onSurface.withValues(alpha: 0.45),
+                size: 30,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _ImpactBadgeHero extends StatelessWidget {
   final int savedCount;
